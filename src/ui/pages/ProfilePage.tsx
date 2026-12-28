@@ -4,16 +4,31 @@ import {
   Download,
   Flame,
   HardDrive,
+  Lock,
   LogOut,
   Moon,
+  Pencil,
+  Plus,
   Sparkles,
+  Trash2,
   Trophy,
   Upload,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
-import { calculateTacticalRank, type DayCutoffHour } from '../../core';
+import {
+  calculateTacticalRank,
+  MAX_PRIMARY_ATTRIBUTES,
+  MIN_PRIMARY_ATTRIBUTES,
+  type Attribute,
+  type DayCutoffHour,
+} from '../../core';
 import { useStatForge } from '../context/StatForgeContext';
+import { AttributeDiamondChart } from '../components/AttributeDiamondChart';
+import { AttributeFormModal } from '../components/AttributeFormModal';
 import { ConfirmDeleteModal } from '../components/ConfirmDeleteModal';
 import { ModeBadge } from '../components/StateBlocks';
+import { getAttributeTheme } from '../utils/attributes';
 
 const CUTOFF_HOURS: readonly DayCutoffHour[] = [0, 1, 2, 3, 4];
 
@@ -22,11 +37,19 @@ export function ProfilePage() {
     session,
     mode,
     attributes,
+    primaryAttributes,
     disciplineState,
     dayCutoffHour,
+    soundEnabled,
+    motionMode,
+    toggleSound,
+    setMotionMode,
     syncStatus,
     canUseBackup,
     updatePreferences,
+    createAttribute,
+    updateAttribute,
+    deleteAttribute,
     exportBackup,
     importBackup,
     signOut,
@@ -37,6 +60,11 @@ export function ProfilePage() {
   const [pendingImport, setPendingImport] = useState<unknown | null>(null);
   const [backupError, setBackupError] = useState<string | null>(null);
   const [backupBusy, setBackupBusy] = useState(false);
+
+  const [attrModalOpen, setAttrModalOpen] = useState(false);
+  const [editingAttr, setEditingAttr] = useState<Attribute | null>(null);
+  const [attrToDelete, setAttrToDelete] = useState<Attribute | null>(null);
+  const [attrBusy, setAttrBusy] = useState(false);
 
   const rankInfo = useMemo(() => calculateTacticalRank(attributes), [attributes]);
 
@@ -49,7 +77,8 @@ export function ProfilePage() {
     .map((p) => p[0]?.toUpperCase() ?? '')
     .join('');
 
-  const totalXp = attributes.reduce((sum, a) => sum + a.totalXp, 0);
+  const canCreateMore = primaryAttributes.length < MAX_PRIMARY_ATTRIBUTES;
+  const canDeletePrimary = primaryAttributes.length > MIN_PRIMARY_ATTRIBUTES;
 
   const handleExport = async () => {
     setBackupError(null);
@@ -103,6 +132,17 @@ export function ProfilePage() {
     }
   };
 
+  const handleConfirmDeleteAttr = async () => {
+    if (!attrToDelete) return;
+    setAttrBusy(true);
+    try {
+      await deleteAttribute(attrToDelete.id);
+      setAttrToDelete(null);
+    } finally {
+      setAttrBusy(false);
+    }
+  };
+
   return (
     <div className="space-y-5">
       {/* Mobile switcher Perfil | Histórico */}
@@ -128,12 +168,12 @@ export function ProfilePage() {
 
       <header>
         <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-sf-inteligencia">
-          Conta, Rank & Preferências
+          Personagem, Atributos & Preferências
         </p>
         <h1 className="text-2xl font-bold tracking-tight text-sf-text">Perfil</h1>
       </header>
 
-      {/* Account Card */}
+      {/* Character Global Level + XP Progress ([F4-1]) */}
       <section className="rounded-[16px] border border-sf-border bg-sf-surface p-5 shadow-sf-card">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex min-w-0 items-center gap-3.5">
@@ -166,35 +206,47 @@ export function ProfilePage() {
           </button>
         </div>
 
-        {/* Tactical Rank Progress */}
-        <div className="mt-5 rounded-[12px] border border-sf-disciplina-violet/35 bg-sf-void/60 p-3.5">
+        {/* Character XP Bar (starts Nv.1 with 0 XP) */}
+        <div
+          data-testid="character-level-card"
+          className="mt-5 rounded-[12px] border border-sf-disciplina-violet/35 bg-sf-void/60 p-3.5"
+        >
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="flex items-center gap-1.5 font-bold text-sf-disciplina-violet-text">
               <Trophy className="h-4 w-4 text-sf-disciplina-gold" aria-hidden="true" />
-              Rank Tático: <span className="text-sf-text">{rankInfo.label}</span>
+              <span data-testid="character-level-label" className="text-sf-text">
+                NV {String(rankInfo.characterLevel).padStart(2, '0')} · {rankInfo.label}
+              </span>
             </span>
-            <span className="font-mono tabular-nums text-sf-text-secondary">
-              {rankInfo.nextRankLabel
-                ? `Soma Nv.${rankInfo.totalLevel} → ${rankInfo.nextRankLabel} (${rankInfo.levelsUntilNext} nv)`
-                : `Soma Nv.${rankInfo.totalLevel} (Patente máxima)`}
+            <span
+              data-testid="character-xp-label"
+              className="font-mono tabular-nums text-sf-text-secondary"
+            >
+              {rankInfo.xpProgress.xpInCurrentLevel} / {rankInfo.xpProgress.xpRequiredForNextLevel} XP
             </span>
           </div>
-          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-sf-surface">
+          <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-sf-surface">
             <div
               className="h-full rounded-full transition-all duration-300"
               style={{
-                width: `${rankInfo.progressPercent}%`,
-                background: 'linear-gradient(90deg, #A855F7 0%, #FACC15 100%)',
+                width: `${rankInfo.xpProgress.progressPercent}%`,
+                background: 'linear-gradient(90deg, #22D3EE 0%, #A855F7 55%, #FACC15 100%)',
               }}
             />
           </div>
+          <p className="mt-1.5 font-mono text-[10px] tabular-nums text-sf-text-muted">
+            XP total acumulado: {rankInfo.totalXp} XP
+            {rankInfo.nextRankLabel
+              ? ` · Próxima patente: ${rankInfo.nextRankLabel} (Nv.${rankInfo.nextRankMinLevel})`
+              : ' · Patente máxima atingida'}
+          </p>
         </div>
 
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
           <div className="rounded-[12px] border border-sf-border bg-sf-void/60 p-3">
-            <p className="font-mono text-[10px] uppercase text-sf-text-secondary">XP Acumulado</p>
+            <p className="font-mono text-[10px] uppercase text-sf-text-secondary">XP Total</p>
             <p className="mt-1 font-mono text-lg font-bold tabular-nums text-sf-inteligencia">
-              {totalXp}
+              {rankInfo.totalXp}
             </p>
           </div>
           <div className="rounded-[12px] border border-sf-border bg-sf-void/60 p-3">
@@ -210,6 +262,180 @@ export function ProfilePage() {
               <Sparkles className="h-4 w-4" aria-hidden="true" />+{disciplineState?.bonusPercent ?? 0}%
             </p>
           </div>
+        </div>
+      </section>
+
+      {/* Dynamic N-Axis Radar Chart ([F3-2] + [F4-2]) */}
+      <section className="rounded-[16px] border border-sf-border bg-sf-surface p-4 shadow-sf-card sm:p-5">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-sf-disciplina-violet-text">
+              Status do Sistema
+            </p>
+            <h2 className="text-base font-bold text-sf-text">Radar de Atributos</h2>
+          </div>
+          <span className="rounded-full border border-sf-disciplina-violet/45 bg-sf-disciplina-violet/15 px-2.5 py-1 font-mono text-[11px] font-bold tabular-nums text-sf-disciplina-violet-text">
+            {rankInfo.label} · Nv.{rankInfo.characterLevel}
+          </span>
+        </div>
+        <AttributeDiamondChart attributes={attributes} />
+      </section>
+
+      {/* Custom Attributes CRUD ([F4-2] — Disciplina fixed) */}
+      <section
+        data-testid="my-attributes-section"
+        className="rounded-[16px] border border-sf-border bg-sf-surface p-4 sm:p-5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-bold text-sf-text">Meus Atributos</h2>
+            <p className="text-xs text-sf-text-secondary">
+              Personalize seus atributos principais ({primaryAttributes.length}/{MAX_PRIMARY_ATTRIBUTES}
+              ). Disciplina é fixa.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            data-testid="attr-new-btn"
+            disabled={!canCreateMore}
+            onClick={() => {
+              setEditingAttr(null);
+              setAttrModalOpen(true);
+            }}
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[12px] bg-sf-inteligencia px-3.5 text-xs font-bold text-sf-void transition-opacity hover:opacity-90 disabled:opacity-50"
+          >
+            <Plus className="h-4 w-4 stroke-[2.5]" aria-hidden="true" />
+            <span>Novo atributo</span>
+          </button>
+        </div>
+
+        <ul className="mt-3 divide-y divide-sf-border">
+          {attributes.map((attr) => {
+            const theme = getAttributeTheme(attr);
+            const Icon = theme.icon;
+            const isFixed = attr.kind === 'special' || attr.slug === 'disciplina';
+            return (
+              <li
+                key={attr.id}
+                data-testid={`manage-attr-${attr.slug}`}
+                className="flex items-center justify-between gap-2 py-2.5"
+              >
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px]"
+                    style={{ backgroundColor: theme.softBg, color: theme.color }}
+                  >
+                    <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-sf-text">{attr.name}</p>
+                    <p className="font-mono text-[10px] tabular-nums text-sf-text-muted">
+                      NV {String(attr.level).padStart(2, '0')} · {attr.totalXp} XP
+                    </p>
+                  </div>
+                </div>
+
+                {isFixed ? (
+                  <span
+                    data-testid="attr-fixed-badge-disciplina"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-full border border-sf-disciplina-gold/40 bg-sf-disciplina-gold/12 px-2.5 py-1 font-mono text-[10px] font-semibold uppercase text-sf-disciplina-gold"
+                  >
+                    <Lock className="h-3 w-3" aria-hidden="true" />
+                    Fixo
+                  </span>
+                ) : (
+                  <div className="flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      data-testid={`attr-edit-${attr.slug}`}
+                      aria-label={`Editar atributo ${attr.name}`}
+                      onClick={() => {
+                        setEditingAttr(attr);
+                        setAttrModalOpen(true);
+                      }}
+                      className="flex h-11 w-11 items-center justify-center rounded-[10px] text-sf-text-secondary hover:bg-sf-elevated hover:text-sf-text"
+                    >
+                      <Pencil className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                    {canDeletePrimary && (
+                      <button
+                        type="button"
+                        data-testid={`attr-delete-${attr.slug}`}
+                        aria-label={`Excluir atributo ${attr.name}`}
+                        onClick={() => setAttrToDelete(attr)}
+                        className="flex h-11 w-11 items-center justify-center rounded-[10px] text-sf-text-secondary hover:bg-sf-forca/15 hover:text-sf-forca"
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      {/* Sistema Vivo — Áudio & Animações por dispositivo ([F3-1]) */}
+      <section className="rounded-[16px] border border-sf-border bg-sf-surface p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            {soundEnabled ? (
+              <Volume2 className="h-5 w-5 text-sf-inteligencia" aria-hidden="true" />
+            ) : (
+              <VolumeX className="h-5 w-5 text-sf-text-muted" aria-hidden="true" />
+            )}
+            <div>
+              <h2 className="text-sm font-bold text-sf-text">Sistema Vivo — Som & Movimento</h2>
+              <p className="text-[11px] text-sf-text-secondary">
+                Preferência salva apenas neste dispositivo.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            data-testid="profile-sound-toggle"
+            aria-pressed={soundEnabled}
+            onClick={toggleSound}
+            className={`min-h-[44px] rounded-[10px] border px-3.5 text-xs font-bold transition-colors ${
+              soundEnabled
+                ? 'border-sf-inteligencia bg-sf-inteligencia text-sf-void'
+                : 'border-sf-border-strong bg-sf-void text-sf-text-secondary'
+            }`}
+          >
+            {soundEnabled ? 'Som: Ligado' : 'Som: Mudo'}
+          </button>
+        </div>
+
+        <div className="mt-3 grid grid-cols-2 gap-1.5 rounded-[12px] bg-sf-void p-1">
+          <button
+            type="button"
+            data-testid="profile-motion-full"
+            aria-pressed={motionMode === 'full'}
+            onClick={() => setMotionMode('full')}
+            className={`min-h-[44px] rounded-[10px] text-xs font-semibold transition-colors ${
+              motionMode === 'full'
+                ? 'bg-sf-elevated text-sf-text'
+                : 'text-sf-text-secondary hover:text-sf-text'
+            }`}
+          >
+            Movimento: Completo
+          </button>
+          <button
+            type="button"
+            data-testid="profile-motion-soft"
+            aria-pressed={motionMode === 'soft'}
+            onClick={() => setMotionMode('soft')}
+            className={`min-h-[44px] rounded-[10px] text-xs font-semibold transition-colors ${
+              motionMode === 'soft'
+                ? 'bg-sf-elevated text-sf-text'
+                : 'text-sf-text-secondary hover:text-sf-text'
+            }`}
+          >
+            Movimento: Suave
+          </button>
         </div>
       </section>
 
@@ -308,15 +534,34 @@ export function ProfilePage() {
         )}
       </section>
 
-      {/* Roadmap */}
-      <section className="rounded-[14px] border border-dashed border-sf-border p-4 text-xs text-sf-text-muted">
-        <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-sf-disciplina-violet-text">
-          Roadmap Futuro — Fase 3+
-        </p>
-        <p className="mt-1">
-          Atributos customizáveis pelo usuário e Modo Férias / Pausa explícita.
-        </p>
-      </section>
+      <AttributeFormModal
+        open={attrModalOpen}
+        editingAttribute={editingAttr}
+        canDelete={canDeletePrimary}
+        onClose={() => {
+          setAttrModalOpen(false);
+          setEditingAttr(null);
+        }}
+        onSave={async (payload) => {
+          if (editingAttr) {
+            await updateAttribute(editingAttr.id, payload);
+          } else {
+            await createAttribute(payload);
+          }
+        }}
+        onDelete={async (attributeId) => {
+          await deleteAttribute(attributeId);
+        }}
+      />
+
+      <ConfirmDeleteModal
+        open={Boolean(attrToDelete)}
+        title={`Excluir "${attrToDelete?.name ?? ''}"?`}
+        description="As metas e o histórico de XP vinculados a este atributo serão removidos."
+        busy={attrBusy}
+        onCancel={() => setAttrToDelete(null)}
+        onConfirm={() => void handleConfirmDeleteAttr()}
+      />
 
       <ConfirmDeleteModal
         open={Boolean(pendingImport)}

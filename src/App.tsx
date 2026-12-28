@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
-import { Flame, Loader2, Shield } from 'lucide-react';
+import { Flame, Loader2, Shield, Volume2, VolumeX } from 'lucide-react';
 import { calculateTacticalRank, type DateKey, type DayOfWeek, type Goal } from './core';
 import { BottomNav } from './ui/components/BottomNav';
+import { BrandLogo } from './ui/components/BrandLogo';
 import { DesktopSidebar } from './ui/components/DesktopSidebar';
+import { FeedbackOverlay } from './ui/components/FeedbackOverlay';
 import { FeedbackToasts } from './ui/components/FeedbackToasts';
 import { GoalFormModal } from './ui/components/GoalFormModal';
 import { ModeBadge } from './ui/components/StateBlocks';
@@ -39,6 +41,10 @@ function StatForgeShell() {
     triggerToastUndo,
     levelUpBanner,
     dismissLevelUp,
+    systemOverlay,
+    soundEnabled,
+    motionMode,
+    toggleSound,
   } = useStatForge();
 
   const [goalModalOpen, setGoalModalOpen] = useState(false);
@@ -90,7 +96,10 @@ function StatForgeShell() {
   };
 
   return (
-    <div className="flex min-h-screen w-full overflow-x-hidden bg-sf-base text-sf-text">
+    <div
+      data-sf-motion={motionMode}
+      className="flex min-h-screen w-full overflow-x-hidden bg-sf-base text-sf-text"
+    >
       <DesktopSidebar
         activeTab={activeTab}
         onSelect={setActiveTab}
@@ -98,6 +107,8 @@ function StatForgeShell() {
         mode={mode}
         disciplineState={disciplineState}
         rankInfo={rankInfo}
+        soundEnabled={soundEnabled}
+        onToggleSound={toggleSound}
         onSignOut={() => void signOut()}
       />
 
@@ -122,15 +133,13 @@ function StatForgeShell() {
         {/* Compact Mobile Header */}
         <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-sf-border bg-sf-base/95 px-4 backdrop-blur-md lg:hidden">
           <div className="flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-[8px] border border-sf-inteligencia/40 bg-sf-elevated font-mono text-xs font-bold text-sf-disciplina-gold">
-              SF
-            </span>
+            <BrandLogo size="sm" />
             <span className="font-sans text-sm font-bold tracking-tight text-sf-text">
               StatForge
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1">
             <ModeBadge mode={mode} compact />
             {disciplineState && (
               <span className="inline-flex items-center gap-1 rounded-full border border-sf-disciplina-gold/40 bg-sf-disciplina-gold/12 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-sf-disciplina-gold">
@@ -144,20 +153,36 @@ function StatForgeShell() {
                 {disciplineState.streakShields}
               </span>
             )}
+            <button
+              type="button"
+              data-testid="mobile-sound-toggle"
+              aria-pressed={soundEnabled}
+              aria-label={soundEnabled ? 'Silenciar efeitos sonoros' : 'Ativar efeitos sonoros'}
+              onClick={toggleSound}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] text-sf-text-secondary transition-colors hover:bg-sf-elevated hover:text-sf-text"
+            >
+              {soundEnabled ? (
+                <Volume2 className="h-4 w-4 text-sf-inteligencia" aria-hidden="true" />
+              ) : (
+                <VolumeX className="h-4 w-4 text-sf-text-muted" aria-hidden="true" />
+              )}
+            </button>
           </div>
         </header>
 
         {/* Main Content */}
         <main className="sf-safe-pb mx-auto w-full max-w-[1200px] flex-1 px-4 pt-5 md:px-6 lg:px-8 lg:pb-10 lg:pt-7">
-          {activeTab === 'hud' && <HudPage onRequestNewGoal={openNewGoal} />}
-          {activeTab === 'goals' && (
-            <GoalsPage onOpenNewGoal={openNewGoal} onEditGoal={openEditGoal} />
-          )}
-          {activeTab === 'workout' && <TrainingPage initialMode="workout" />}
-          {activeTab === 'run' && <TrainingPage initialMode="run" />}
-          {activeTab === 'discipline' && <DisciplinePage />}
-          {activeTab === 'history' && <HistoryPage />}
-          {activeTab === 'profile' && <ProfilePage />}
+          <div key={activeTab} className="sf-animate-enter">
+            {activeTab === 'hud' && <HudPage onRequestNewGoal={openNewGoal} />}
+            {activeTab === 'goals' && (
+              <GoalsPage onOpenNewGoal={openNewGoal} onEditGoal={openEditGoal} />
+            )}
+            {activeTab === 'workout' && <TrainingPage initialMode="workout" />}
+            {activeTab === 'run' && <TrainingPage initialMode="run" />}
+            {activeTab === 'discipline' && <DisciplinePage />}
+            {activeTab === 'history' && <HistoryPage />}
+            {activeTab === 'profile' && <ProfilePage />}
+          </div>
         </main>
       </div>
 
@@ -175,6 +200,8 @@ function StatForgeShell() {
           await deleteGoal(goalId);
         }}
       />
+
+      <FeedbackOverlay overlay={systemOverlay} />
 
       <FeedbackToasts
         toast={toast}

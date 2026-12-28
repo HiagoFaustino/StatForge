@@ -233,7 +233,8 @@ Todos os controles interativos devem garantir **área clicável mínima `44×44p
   - Borda `1px solid #243044` + faixa lateral `#22D3EE`, ícone `Info`, texto claro:
   - `Registro independente para organização pessoal — não gera XP, não conclui metas diárias e não altera o streak de Disciplina.`
 
-### 3.10 `BottomNav` (Mobile `360px–767px`) & `DesktopSidebar` (`≥1024px`)
+### 3.10 `BrandLogo`, `BottomNav` (Mobile `360px–767px`) & `DesktopSidebar` (`≥1024px`)
+- **`BrandLogo` (`[F4-3]`)**: substitui o antigo quadrado de texto `"SF"` pela logo oficial `<img src="/icons/statforge-logo.png" alt="StatForge" className="object-contain" />` (rounded `[10px]` / `[12px]`, sem distorção), usada na **`AuthPage`**, no **header mobile**, e no **favicon/PWA** (`manifest.webmanifest`).
 - **`BottomNav` (5 abas × `72px` = `360px`, `min-h-[64px]` + safe area, zero overflow/truncamento)**:
   1. `HUD` (`LayoutDashboard`)
   2. `Metas` (`CheckSquare`)
@@ -241,10 +242,10 @@ Todos os controles interativos devem garantir **área clicável mínima `44×44p
   4. `Disciplina` (`ShieldCheck` — destaque ouro/violeta quando ativa)
   5. `Perfil` (`User`) — contém switcher segmentado no topo: **`Perfil`** | **`Histórico`** (`min-h-[44px]`), além de link rápido `Ver histórico →` no HUD desktop/mobile.
 - **`DesktopSidebar` (`256px` fixa em `≥1024px`)**:
-  - Topo: Logo **StatForge** + mini badge de **Rank Tático** + streak/bônus/escudo (`7d • +10% • 🛡1`).
+  - Topo: **nome do usuário em destaque no canto superior esquerdo** (`sidebar-user-name`) acompanhado da `BrandLogo` pequena + mini badge de **Rank Tático** (baseado no nível global do personagem) + streak/bônus/escudo (`7d • +10% • 🛡1`).
   - Seção **`CORE`**: `HUD`, `Metas`, `Disciplina`, `Histórico`, `Perfil` (acesso direto a todas!).
-  - Divisor + seção **`DIÁRIO LIVRE`** (micro-hint `Sem XP / independente`): **`Academia`**, **`Corrida`** — agora **ativas e clicáveis**, sem cadeado!
-  - Rodapé: badge de persistência (`Local / Demo` ou `Supabase` + status `SyncQueue` discreto) + usuário + `Sair`.
+  - Divisor + seção **`DIÁRIO LIVRE`** (micro-hint `Sem XP / independente`): **`Academia`**, **`Corrida`** — ativas e clicáveis, sem cadeado.
+  - Rodapé: badge de persistência (`Local / Demo` ou `Supabase` + status `SyncQueue` discreto) + `Sair`.
 
 ---
 
@@ -361,8 +362,12 @@ Todos os controles interativos devem garantir **área clicável mínima `44×44p
 
 ## 5. Detalhamento das Telas — Marco 2
 
-### 5.1 Auth (Login / Cadastro / Conta Demo)
-- Mantém o layout centralizado (`max-w-[420px]`), banner de persistência (`Modo Local` âmbar / `Supabase` ciano), tabs `Entrar` / `Criar conta` e botão **`Entrar em Conta Demo`** (que agora já traz seed de treinos com `kg` + `flexões` e corridas para demonstração imediata).
+### 5.1 Auth (Login / Cadastro / Conta Demo — `[F4-3]` & `[F4-4]`)
+- Layout limpo e centralizado (`max-w-[420px]`), com **`BrandLogo`** (`<img src="/icons/statforge-logo.png" alt="StatForge" />`, **sem** quadrado `"SF"`), título `StatForge`, tabs `Entrar` / `Criar conta` e botão **`Entrar em Conta Demo`** (seed de treinos `kg` + `flexões` e corridas).
+- **Persistência limpa (`[F4-4]`)**:
+  - Quando `mode === 'local'`: exibir banner discreto âmbar (`Modo Local ativo — dados salvos neste navegador.`).
+  - Quando `mode === 'supabase'`: **NÃO exibir** o banner `"Conectado ao Supabase (sync na nuvem e RLS ativos)."` (mantém a tela de login limpa como app de produção).
+- **Rodapé limpo (`[F4-4]`)**: **remover** o texto `"Força, Inteligência, Energia & Disciplina"`.
 
 ### 5.2 Painel HUD
 - Ordem vertical (mobile) / grid 12 cols (desktop):
@@ -417,13 +422,26 @@ Todos os controles interativos devem garantir **área clicável mínima `44×44p
 ### 5.7 Perfil & Histórico
 - No mobile, `BottomNav` → `Perfil` traz switcher segmentado no topo: **`Perfil`** | **`Histórico`** (`min-h-[44px]`). No desktop, ambos são links diretos na sidebar.
 - **Histórico**: filtros por atributo, resumo `2×2` (desktop `4` cols) e feed cronológico incluindo `attribute_daily_penalty` (`-30%`), `Escudo consumido` e `Bônus de equilíbrio (+50 XP)`. **Não** lista registros de Academia ou Corrida (pois são independentes!).
-- **Perfil**:
+- **Perfil (`[F4-1]` & `[F4-2]`)**:
   - Cartão de Conta + botão `Sair / Trocar conta`.
-  - **Rank Tático Global**: patente, soma de níveis e barra até a próxima patente.
+  - **Card de Status + Nível Global do Personagem (`[F4-1]`)**:
+    - Exibe **`characterLevel`** calculado a partir do **`totalXp` somado de todos os atributos ativos** (`0 XP` → **`NV 01`**, **não** soma dos níveis!) + **barra de XP global** (`xpInCurrentLevel / xpRequiredForNextLevel`) + **Rank Tático Global** derivado desse nível (`Recruta · Nv.1` no início).
+    - Logo abaixo, o **Radar Dinâmico de `N` Eixos (`AttributeRadarChart` / `AttributeDiamondChart` evoluído — SVG puro responsivo, zero lib)**: adapta a geometria ao número de atributos ativos (`3` = triângulo, `4` = diamante, `5` = pentágono, `6` = hexágono, etc.). Em `360px`, garantir padding lateral interno suficiente (`viewBox` seguro) para nenhum rótulo ser cortado; acima de `6` eixos, abreviar rótulos curtos e listar a legenda completa logo abaixo.
+  - **Seção `Meus Atributos` + `AttributeFormModal` (`[F4-2]`)**:
+    - Lista de atributos ativos com botão primário **`+ Novo atributo`** (`min-h-[44px]`).
+    - **`Disciplina` (`kind === 'special'`)**: exibe ícone de cadeado + pill discreta **`Fixo`** (borda `border-sf-disciplina-gold/35`) — **sem** botões de editar ou excluir.
+    - **Atributos principais (`kind === 'primary'`)**: cada linha exibe ícone colorido + nome + nível/XP + botão **`Editar` (`Pencil`, `≥44×44px`)** + botão **`Excluir` (`Trash2`, `≥44×44px`)** — desabilitado com hint `Mantenha ao menos 1 atributo` se for o último `primary` ativo.
+    - **`AttributeFormModal`** (bottom sheet mobile / modal desktop `max-w-[440px]`):
+      - **Preview ao vivo** no topo (mini card com ícone, cor e nome escolhidos).
+      - **Nome** (obrigatório, máx. `24` caracteres).
+      - **Paleta de cores neon** (8 swatches `44×44px`, todas WCAG AA `≥4.5:1` sobre `#131A26`, checkmark `#07090F` no selecionado): `#FF4D5A`, `#22D3EE`, `#22C55E`, `#F97316`, `#EC4899`, `#818CF8`, `#14B8A6`, `#FACC15`.
+      - **Ícones Lucide** (grade `44×44px`): `Flame`, `Brain`, `Zap`, `Heart`, `Target`, `Wallet`, `BookOpen`, `Dumbbell`, `Sparkles`, `Users`, `Clock`, `Award`.
+      - Exclusão sempre por **`ConfirmDeleteModal`** avisando claramente se houver metas vinculadas.
   - **Preferência "Madrugada Amiga" (`dayCutoffHour`)**: seletor `00h | 01h | 02h | 03h | 04h` (`min-h-[44px]`) com exemplo ao vivo (`Check-ins até 02:00 contam para o dia anterior`).
+  - **Efeitos do Sistema (`[F3-1]`)**: toggle `Som` + seletor `Movimento: Completo | Suave`.
   - **Persistência & `SyncQueue`**: status `Modo Local` ou `Supabase` (+ indicador de pendências offline quando houver).
   - **Backup JSON (Modo Local)**: `Exportar backup (.json)` + `Importar backup (.json)` (`min-h-[44px]`, confirmação em modal antes de sobrescrever).
-  - Nota discreta de roadmap futuro (`Fase 3`: Atributos customizáveis e Modo Férias).
+  - Nota discreta de roadmap futuro (`Fase 5`: Modo Férias / Pausa explícita).
 
 ---
 
@@ -441,4 +459,5 @@ Todos os controles interativos devem garantir **área clicável mínima `44×44p
 - [ ] `GoalFormModal` exibe **4 cards de dificuldade (`Leve 10`, `Média 25`, `Difícil 50`, `Épica 100`)**, toggle **`Valor personalizado (5–100)`** e preview contextual **`≈ X% da barra atual de <Atributo>`**.
 - [ ] `AttributeCard` usa **`Tudo feito (X/X)`** (`completed >= scheduled`) e **`Queda evitada (X/N)`** (`1 <= completed < scheduled`), reservando "Escudo/Protegido por Escudo" ao `StreakShield`.
 - [ ] **Academia (`[P4]`)**: botão `Editar` (`Pencil`, `≥44×44px`) ao lado de `Trash2` em cada card de `Sessões Recentes`; botão `Editar PR` (`≥44px` mobile) na Tabela de Evolução abrindo `ExercisePRModal` com badge `Manual` vs `Sessão` e ação `Limpar PR manual`.
+- [ ] **Fase 4 (`[F4-1]`–`[F4-4]`)**: Nível + barra de XP global do personagem iniciando em **`NV 01`** (`0 XP`); Radar dinâmico de `N` eixos sem clipping em `360px`; CRUD `Meus Atributos` + `AttributeFormModal` (swatches e ícones `≥44×44px`, `Disciplina` travada como **`Fixo`**, último `primary` protegido); `BrandLogo` (`statforge-logo.png`) substituindo `"SF"` (com `sidebar-user-name` mantido no topo esquerdo desktop); `AuthPage` sem rodapé dos atributos e sem banner Supabase quando `mode === 'supabase'`.
 - [ ] `prefers-reduced-motion` respeitado; confirmações sempre via modal do Design System (nunca `window.alert` / `window.confirm`).

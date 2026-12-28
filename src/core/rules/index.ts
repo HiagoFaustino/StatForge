@@ -5,3 +5,5 @@ export * from './rank';
 export * from './nextAction';
 export * from './workout';
 export * from './run';
+export * from './diamond';
+export * from './attributes';

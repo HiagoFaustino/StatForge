@@ -10,6 +10,8 @@ import {
   ShieldCheck,
   Trophy,
   User,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import type {
   DataMode,
@@ -18,6 +20,7 @@ import type {
   UserProfile,
 } from '../../core';
 import type { NavTab } from '../context/StatForgeContext';
+import { BrandLogo } from './BrandLogo';
 
 interface DesktopSidebarProps {
   activeTab: NavTab;
@@ -26,6 +29,8 @@ interface DesktopSidebarProps {
   mode: DataMode;
   disciplineState: DisciplineState | null;
   rankInfo?: TacticalRankInfo;
+  soundEnabled: boolean;
+  onToggleSound: () => void;
   onSignOut: () => void;
 }
 
@@ -49,26 +54,35 @@ export function DesktopSidebar({
   mode,
   disciplineState,
   rankInfo,
+  soundEnabled,
+  onToggleSound,
   onSignOut,
 }: DesktopSidebarProps) {
   return (
     <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-sf-border bg-sf-surface lg:flex">
-      {/* Brand */}
+      {/* Brand + User Name */}
       <div className="flex items-center justify-between border-b border-sf-border px-5 py-4">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-[10px] border border-sf-inteligencia/40 bg-gradient-to-br from-sf-inteligencia/20 to-sf-disciplina-violet/25 font-mono text-sm font-bold text-sf-disciplina-gold">
-            SF
-          </div>
-          <div>
-            <p className="font-sans text-base font-bold leading-none tracking-tight text-sf-text">
-              StatForge
+        <div className="flex min-w-0 items-center gap-2.5">
+          <BrandLogo size="md" />
+          <div className="min-w-0">
+            <p
+              data-testid="sidebar-user-name"
+              className="truncate font-sans text-base font-bold leading-none tracking-tight text-sf-text"
+              title={profile.displayName}
+            >
+              {profile.displayName || 'StatForge'}
             </p>
-            {rankInfo && (
-              <span className="mt-1 inline-flex items-center gap-1 rounded bg-sf-disciplina-violet/15 px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.06em] text-sf-disciplina-violet-text">
-                <Trophy className="h-2.5 w-2.5" aria-hidden="true" />
-                {rankInfo.label} · Nv.{rankInfo.totalLevel}
+            <div className="mt-1 flex flex-wrap items-center gap-1.5">
+              <span className="font-mono text-[9px] font-semibold uppercase tracking-[0.06em] text-sf-text-muted">
+                StatForge
               </span>
-            )}
+              {rankInfo && (
+                <span className="inline-flex items-center gap-1 rounded bg-sf-disciplina-violet/15 px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.06em] text-sf-disciplina-violet-text">
+                  <Trophy className="h-2.5 w-2.5" aria-hidden="true" />
+                  {rankInfo.label} · Nv.{rankInfo.totalLevel}
+                </span>
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -192,9 +206,30 @@ export function DesktopSidebar({
         <p className="truncate text-xs text-sf-text-secondary">{profile.email}</p>
         <button
           type="button"
+          data-testid="sidebar-sound-toggle"
+          aria-pressed={soundEnabled}
+          aria-label={soundEnabled ? 'Silenciar efeitos sonoros' : 'Ativar efeitos sonoros'}
+          onClick={onToggleSound}
+          className="mt-3 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[10px] border border-sf-border bg-sf-void/70 text-xs font-semibold text-sf-text-secondary transition-colors hover:border-sf-inteligencia/50 hover:text-sf-text"
+        >
+          {soundEnabled ? (
+            <>
+              <Volume2 className="h-4 w-4 text-sf-inteligencia" aria-hidden="true" />
+              <span>Som ligado</span>
+            </>
+          ) : (
+            <>
+              <VolumeX className="h-4 w-4 text-sf-text-muted" aria-hidden="true" />
+              <span>Som mudo</span>
+            </>
+          )}
+        </button>
+
+        <button
+          type="button"
           data-testid="sidebar-signout"
           onClick={onSignOut}
-          className="mt-3 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[10px] border border-sf-border-strong bg-sf-elevated text-xs font-semibold text-sf-text transition-colors hover:border-sf-forca/50 hover:text-sf-forca"
+          className="mt-2 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[10px] border border-sf-border-strong bg-sf-elevated text-xs font-semibold text-sf-text transition-colors hover:border-sf-forca/50 hover:text-sf-forca"
         >
           <LogOut className="h-4 w-4" aria-hidden="true" />
           <span>Sair da conta</span>

@@ -94,7 +94,7 @@ export function GoalFormModal({
     !includesToday;
 
   const selectedAttr = primaryAttributes.find((a) => a.id === attributeId);
-  const selectedTheme = getAttributeTheme(selectedAttr?.slug ?? 'inteligencia');
+  const selectedTheme = getAttributeTheme(selectedAttr ?? 'inteligencia');
   const parsedXp = Number(xpReward);
   const validXp =
     Number.isInteger(parsedXp) && parsedXp >= GOAL_XP_MIN && parsedXp <= GOAL_XP_MAX;
@@ -240,7 +240,7 @@ export function GoalFormModal({
               </span>
               <div className="grid grid-cols-3 gap-2">
                 {primaryAttributes.map((attr) => {
-                  const theme = getAttributeTheme(attr.slug);
+                  const theme = getAttributeTheme(attr);
                   const Icon = theme.icon;
                   const active = attr.id === attributeId;
                   return (

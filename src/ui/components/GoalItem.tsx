@@ -33,8 +33,7 @@ export function GoalItem({
   onEdit,
   onDelete,
 }: GoalItemProps) {
-  const slug = attribute?.slug ?? 'inteligencia';
-  const theme = getAttributeTheme(slug);
+  const theme = getAttributeTheme(attribute ?? 'inteligencia');
   const isCompleted = Boolean(completion);
   const appliesBonus = attribute?.kind === 'primary' && bonusPercent > 0;
   const displayXp = isCompleted

@@ -19,20 +19,30 @@ import type {
   UpdateWorkoutSessionInput,
 } from '../repositories';
 import {
+  noopFeedbackSink,
+  type FeedbackEffectSink,
+} from '../events/feedback';
+import {
   addDays,
   applyDisciplineBonus,
+  buildExerciseEvolutionTable,
   calculateLevelProgress,
   calculatePaceSecPerKm,
+  calculateTacticalRank,
   clampTotalXp,
   compareDateKeys,
   evaluateDisciplineDay,
   evaluateWeeklyBalance,
+  generateUniqueAttributeSlug,
   getWeekBounds,
   GOAL_XP_MAX,
   GOAL_XP_MIN,
   listDateKeysBetween,
   MAX_AUTO_SHIELDS_PER_SYNC,
   MAX_OFFLINE_ATTRIBUTE_PENALTIES,
+  MAX_PRIMARY_ATTRIBUTES,
+  MIN_PRIMARY_ATTRIBUTES,
+  normalizeExerciseKey,
   normalizeScheduledDays,
   resolveEffectiveDate,
   WEEKLY_BALANCE_BONUS_XP,
@@ -69,7 +79,10 @@ export interface ResetSimulatedDateResult {
 }
 
 export class StatForgeService {
-  constructor(private readonly provider: AppDataProvider) {}
+  constructor(
+    private readonly provider: AppDataProvider,
+    private readonly feedback: FeedbackEffectSink = noopFeedbackSink,
+  ) {}
 
   private validateGoalInput(input: {
     title?: string;
@@ -147,6 +160,89 @@ export class StatForgeService {
     return this.provider.goals.deleteGoal(userId, goalId);
   }
 
+  // ---------------------------------------------------------------------------
+  // Atributos Principais Customizáveis ([F4-2]) — Disciplina permanece fixa
+  // ---------------------------------------------------------------------------
+  async createAttribute(
+    userId: string,
+    input: { name: string; colorHex: string; icon: string },
+  ): Promise<Attribute> {
+    const trimmed = input.name.trim();
+    if (trimmed.length < 2 || trimmed.length > 24) {
+      throw new Error('O nome do atributo deve ter entre 2 e 24 caracteres.');
+    }
+    if (!/^#[0-9A-Fa-f]{6}$/.test(input.colorHex)) {
+      throw new Error('Selecione uma cor hexadecimal válida.');
+    }
+    const existing = await this.provider.stats.listAttributes(userId);
+    const primaries = existing.filter((a) => a.kind === 'primary' && a.isActive);
+    if (primaries.length >= MAX_PRIMARY_ATTRIBUTES) {
+      throw new Error(
+        `Limite máximo atingido (${MAX_PRIMARY_ATTRIBUTES} atributos principais).`,
+      );
+    }
+    const slug = generateUniqueAttributeSlug(
+      trimmed,
+      existing.map((a) => a.slug),
+    );
+    const maxSort = existing.reduce((m, a) => Math.max(m, a.sortOrder), 0);
+    return this.provider.stats.createAttribute(userId, {
+      slug,
+      name: trimmed,
+      colorHex: input.colorHex.toUpperCase(),
+      icon: input.icon.trim() || 'sparkles',
+      sortOrder: maxSort + 1,
+    });
+  }
+
+  async updateAttribute(
+    userId: string,
+    attributeId: string,
+    input: { name?: string; colorHex?: string; icon?: string },
+  ): Promise<Attribute> {
+    const target = await this.provider.stats.getAttributeById(userId, attributeId);
+    if (!target) {
+      throw new Error('Atributo não encontrado.');
+    }
+    if (target.kind === 'special' || target.slug === 'disciplina') {
+      throw new Error('O atributo Disciplina é fixo e não pode ser editado.');
+    }
+    const patch: { name?: string; colorHex?: string; icon?: string } = {};
+    if (input.name !== undefined) {
+      const trimmed = input.name.trim();
+      if (trimmed.length < 2 || trimmed.length > 24) {
+        throw new Error('O nome do atributo deve ter entre 2 e 24 caracteres.');
+      }
+      patch.name = trimmed;
+    }
+    if (input.colorHex !== undefined) {
+      if (!/^#[0-9A-Fa-f]{6}$/.test(input.colorHex)) {
+        throw new Error('Selecione uma cor hexadecimal válida.');
+      }
+      patch.colorHex = input.colorHex.toUpperCase();
+    }
+    if (input.icon !== undefined) {
+      patch.icon = input.icon.trim() || target.icon;
+    }
+    return this.provider.stats.updateAttribute(userId, attributeId, patch);
+  }
+
+  async deleteAttribute(userId: string, attributeId: string): Promise<void> {
+    const existing = await this.provider.stats.listAttributes(userId);
+    const target = existing.find((a) => a.id === attributeId);
+    if (!target) {
+      throw new Error('Atributo não encontrado.');
+    }
+    if (target.kind === 'special' || target.slug === 'disciplina') {
+      throw new Error('O atributo Disciplina é fixo e não pode ser excluído.');
+    }
+    const activePrimaries = existing.filter((a) => a.kind === 'primary' && a.isActive);
+    if (activePrimaries.length <= MIN_PRIMARY_ATTRIBUTES) {
+      throw new Error('Você precisa manter pelo menos 1 atributo principal ativo.');
+    }
+    await this.provider.stats.deleteAttribute(userId, attributeId);
+  }
+
   async toggleGoalCompletion(
     userId: string,
     goalId: string,
@@ -197,6 +293,13 @@ export class StatForgeService {
         levelAfter: progress.level,
         eventDate: dateKey,
         note: `Meta desmarcada: ${goal.title}`,
+      });
+
+      this.feedback.emit({
+        type: 'goal_unchecked',
+        label: goal.title,
+        xpDelta: -reverted.awardedXp,
+        accentHex: attribute.colorHex,
       });
 
       return {
@@ -254,11 +357,14 @@ export class StatForgeService {
     // Weekly Balance Bonus (+50 XP in Disciplina when all 3 primary attrs active in ISO week)
     let weeklyBalanceAwarded = false;
     const bounds = getWeekBounds(dateKey);
-    const [allAttrs, weekCompletions] = await Promise.all([
+    const [allAttrsBefore, weekCompletions] = await Promise.all([
       this.provider.stats.listAttributes(userId),
       this.provider.goals.listCompletionsInRange(userId, bounds.start, bounds.end),
     ]);
-    const primaryAttrs = allAttrs.filter((a) => a.kind === 'primary');
+    const rankBefore = calculateTacticalRank(
+      allAttrsBefore.map((a) => (a.id === attribute.id ? { ...a, level: levelBefore } : a)),
+    );
+    const primaryAttrs = allAttrsBefore.filter((a) => a.kind === 'primary');
     const balance = evaluateWeeklyBalance({
       dateKey,
       primaryAttributes: primaryAttrs,
@@ -266,13 +372,15 @@ export class StatForgeService {
       lastWeeklyBalanceAwardWeek: disciplineState.lastWeeklyBalanceAwardWeek,
     });
 
+    let discLevelAfter = allAttrsBefore.find((a) => a.slug === 'disciplina')?.level ?? 1;
     if (balance.eligibleToAward) {
-      const discAttr = allAttrs.find((a) => a.slug === 'disciplina');
+      const discAttr = allAttrsBefore.find((a) => a.slug === 'disciplina');
       if (discAttr) {
         const discBefore = discAttr.level;
         const discProgress = calculateLevelProgress(
           clampTotalXp(discAttr.totalXp, WEEKLY_BALANCE_BONUS_XP),
         );
+        discLevelAfter = discProgress.level;
         await this.provider.stats.updateAttributeProgress(
           userId,
           discAttr.id,
@@ -305,6 +413,48 @@ export class StatForgeService {
       }
     }
 
+    const rankAfter = calculateTacticalRank(
+      allAttrsBefore.map((a) => {
+        if (a.id === attribute.id) return { ...a, level: progress.level };
+        if (a.slug === 'disciplina') return { ...a, level: discLevelAfter };
+        return a;
+      }),
+    );
+
+    const leveledUp = progress.level > levelBefore;
+    this.feedback.emit({
+      type: 'goal_checked',
+      label: goal.title,
+      xpDelta: awardedXp,
+      accentHex: attribute.colorHex,
+    });
+    if (weeklyBalanceAwarded) {
+      this.feedback.emit({
+        type: 'weekly_balance_bonus',
+        label: 'Equilíbrio Semanal',
+        detail: `+${WEEKLY_BALANCE_BONUS_XP} XP em Disciplina`,
+        accentHex: '#FACC15',
+      });
+    }
+    if (leveledUp) {
+      this.feedback.emit({
+        type: 'attribute_level_up',
+        label: attribute.name,
+        detail: `NV ${levelBefore} → NV ${progress.level}`,
+        level: progress.level,
+        accentHex: attribute.colorHex,
+      });
+    }
+    if (rankAfter.code !== rankBefore.code && rankAfter.totalLevel > rankBefore.totalLevel) {
+      this.feedback.emit({
+        type: 'tactical_rank_up',
+        label: `Rank ${rankAfter.label}`,
+        detail: `${rankBefore.label} → ${rankAfter.label} (Nv.${rankAfter.totalLevel})`,
+        rankLabel: rankAfter.label,
+        accentHex: '#A855F7',
+      });
+    }
+
     return {
       action: 'completed',
       goal,
@@ -313,7 +463,7 @@ export class StatForgeService {
       deltaXp: awardedXp,
       baseXp: goal.xpReward,
       bonusPercentApplied: bonusPercent,
-      leveledUp: progress.level > levelBefore,
+      leveledUp,
       levelBefore,
       levelAfter: progress.level,
       weeklyBalanceAwarded,
@@ -475,11 +625,52 @@ export class StatForgeService {
           : currentState.simulatedDate,
     });
 
+    const discLeveledUp = discProgress.level > levelBefore;
+    if (result.status === 'shielded') {
+      this.feedback.emit({
+        type: 'discipline_shield_used',
+        label: 'Escudo Ativado!',
+        detail: `Streak (${result.streakAfter}d) e atributos protegidos`,
+        accentHex: '#38BDF8',
+      });
+    } else if (result.status === 'completed') {
+      this.feedback.emit({
+        type: 'discipline_day_completed',
+        label: `Streak ${result.streakAfter}d`,
+        detail: `+${result.disciplineXpDelta} XP Disciplina`,
+        accentHex: '#FACC15',
+      });
+      if (result.streakShieldsAfter > currentState.streakShields) {
+        this.feedback.emit({
+          type: 'discipline_shield_earned',
+          label: 'Novo Escudo!',
+          detail: `Marco de ${result.streakAfter} dias atingido`,
+          accentHex: '#38BDF8',
+        });
+      }
+    } else if (result.status === 'failed') {
+      this.feedback.emit({
+        type: 'discipline_or_attr_penalty',
+        label: 'Queda Registrada',
+        detail: `Disciplina ${result.disciplineXpDelta} XP`,
+        accentHex: '#FF4D5A',
+      });
+    }
+    if (discLeveledUp) {
+      this.feedback.emit({
+        type: 'attribute_level_up',
+        label: 'Disciplina',
+        detail: `NV ${levelBefore} → NV ${discProgress.level}`,
+        level: discProgress.level,
+        accentHex: '#FACC15',
+      });
+    }
+
     return {
       evaluation,
       disciplineState: updatedState,
       disciplineAttribute: updatedDiscAttr,
-      leveledUp: discProgress.level > levelBefore,
+      leveledUp: discLeveledUp,
       alreadyEvaluated: false,
     };
   }
@@ -736,7 +927,16 @@ export class StatForgeService {
       prReps = r;
     }
 
-    return this.provider.workout.upsertExercisePR(userId, {
+    const [sessions, existingPRs] = await Promise.all([
+      this.provider.workout.listSessions(userId, 100),
+      this.provider.workout.listExercisePRs(userId),
+    ]);
+    const exKey = normalizeExerciseKey(exerciseName);
+    const prevRow = buildExerciseEvolutionTable(sessions, existingPRs).find(
+      (r) => r.exerciseKey === exKey && r.mode === input.mode,
+    );
+
+    const saved = await this.provider.workout.upsertExercisePR(userId, {
       exerciseName,
       mode: input.mode,
       prValue: Math.round(prValue * 100) / 100,
@@ -744,6 +944,20 @@ export class StatForgeService {
       achievedDate: input.achievedDate ?? null,
       notes: input.notes?.trim() || null,
     });
+
+    if (!prevRow || saved.prValue > prevRow.personalRecord) {
+      this.feedback.emit({
+        type: 'pr_achieved',
+        label: saved.exerciseName,
+        detail:
+          saved.mode === 'weight'
+            ? `${saved.prValue} kg${saved.prReps ? ` × ${saved.prReps}` : ''}`
+            : `${saved.prValue} reps`,
+        accentHex: '#22C55E',
+      });
+    }
+
+    return saved;
   }
 
   async deleteExercisePR(

@@ -6,6 +6,7 @@ import {
   getScheduledGoalsForDate,
   getWeekBounds,
   isTimeSimulatorAllowed,
+  pickHighestPriorityFeedbackEvent,
   resolveEffectiveDate,
   type Attribute,
   type CreateGoalInput,
@@ -17,6 +18,8 @@ import {
   type DisciplineState,
   type ExerciseMode,
   type ExercisePersonalRecord,
+  type FeedbackEffectSink,
+  type FeedbackEvent,
   type Goal,
   type GoalCompletion,
   type LocalBackupPayload,
@@ -32,6 +35,13 @@ import {
   type XpEvent,
 } from '../../core';
 import { createAppDataProvider, isTimeSimulatorFlagEnabled } from '../../infra';
+import {
+  readDeviceFeedbackPrefs,
+  systemAudioSynth,
+  writeDeviceFeedbackPrefs,
+  type MotionMode,
+} from '../../infra/audio/systemSynth';
+import type { SystemOverlayData } from '../components/FeedbackOverlay';
 import { getLogicalTodayDateKey } from '../utils/date';
 
 export type NavTab =
@@ -112,6 +122,11 @@ interface StatForgeContextValue {
 
   levelUpBanner: LevelUpBannerData | null;
   dismissLevelUp: () => void;
+  systemOverlay: SystemOverlayData | null;
+  soundEnabled: boolean;
+  motionMode: MotionMode;
+  toggleSound: () => void;
+  setMotionMode: (mode: MotionMode) => void;
   disciplineFeedback: DisciplineFeedbackBanner | null;
   dismissDisciplineFeedback: () => void;
   briefingEvaluations: DailyEvaluation[];
@@ -128,6 +143,13 @@ interface StatForgeContextValue {
   updateGoal: (goalId: string, input: UpdateGoalInput) => Promise<Goal>;
   deleteGoal: (goalId: string) => Promise<void>;
   toggleGoal: (goalId: string, fromUndo?: boolean) => Promise<void>;
+
+  createAttribute: (input: { name: string; colorHex: string; icon: string }) => Promise<Attribute>;
+  updateAttribute: (
+    attributeId: string,
+    input: { name?: string; colorHex?: string; icon?: string },
+  ) => Promise<Attribute>;
+  deleteAttribute: (attributeId: string) => Promise<void>;
 
   closeCurrentDayAndAdvance: () => Promise<DailyEvaluation>;
   resetSimulatedDate: () => Promise<void>;
@@ -177,9 +199,88 @@ function resolveInitialTabFromHash(): NavTab {
 }
 
 export function StatForgeProvider({ children }: { children: React.ReactNode }) {
+  const [feedbackPrefs, setFeedbackPrefs] = useState(() => readDeviceFeedbackPrefs());
+  const soundEnabledRef = useRef(feedbackPrefs.soundEnabled);
+  soundEnabledRef.current = feedbackPrefs.soundEnabled;
+
+  const [systemOverlay, setSystemOverlay] = useState<SystemOverlayData | null>(null);
+  const overlayTimerRef = useRef<number | null>(null);
+  const eventBatchRef = useRef<FeedbackEvent[]>([]);
+  const eventFlushRef = useRef<number | null>(null);
+
+  const flushFeedbackEvents = useCallback(() => {
+    eventFlushRef.current = null;
+    const batch = eventBatchRef.current;
+    eventBatchRef.current = [];
+    const winner = pickHighestPriorityFeedbackEvent(batch);
+    if (!winner) return;
+
+    systemAudioSynth.play(winner.type, soundEnabledRef.current);
+
+    if (
+      winner.type === 'tactical_rank_up' ||
+      winner.type === 'attribute_level_up' ||
+      winner.type === 'pr_achieved' ||
+      winner.type === 'discipline_shield_used' ||
+      winner.type === 'discipline_shield_earned'
+    ) {
+      if (overlayTimerRef.current !== null) {
+        window.clearTimeout(overlayTimerRef.current);
+      }
+      setSystemOverlay({ id: makeBannerId(), event: winner });
+      overlayTimerRef.current = window.setTimeout(() => {
+        setSystemOverlay(null);
+      }, 2100);
+    }
+  }, []);
+
+  const feedbackSink = useMemo<FeedbackEffectSink>(
+    () => ({
+      emit(event: FeedbackEvent) {
+        eventBatchRef.current.push(event);
+        if (eventFlushRef.current === null) {
+          eventFlushRef.current = window.setTimeout(flushFeedbackEvents, 16);
+        }
+      },
+      unlock() {
+        systemAudioSynth.unlock();
+      },
+    }),
+    [flushFeedbackEvents],
+  );
+
   const provider = useMemo(() => createAppDataProvider(), []);
-  const service = useMemo(() => new StatForgeService(provider), [provider]);
+  const service = useMemo(() => new StatForgeService(provider, feedbackSink), [provider, feedbackSink]);
   const envSimulatorFlag = useMemo(() => isTimeSimulatorFlagEnabled(), []);
+
+  const toggleSound = useCallback(() => {
+    systemAudioSynth.unlock();
+    setFeedbackPrefs((prev) => {
+      const next = { ...prev, soundEnabled: !prev.soundEnabled };
+      writeDeviceFeedbackPrefs(next);
+      return next;
+    });
+  }, []);
+
+  const setMotionMode = useCallback((motionMode: MotionMode) => {
+    setFeedbackPrefs((prev) => {
+      const next = { ...prev, motionMode };
+      writeDeviceFeedbackPrefs(next);
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    const unlockOnce = () => {
+      systemAudioSynth.unlock();
+    };
+    window.addEventListener('pointerdown', unlockOnce, { once: true, passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlockOnce);
+      if (overlayTimerRef.current !== null) window.clearTimeout(overlayTimerRef.current);
+      if (eventFlushRef.current !== null) window.clearTimeout(eventFlushRef.current);
+    };
+  }, []);
 
   const [authLoading, setAuthLoading] = useState(true);
   const [dataLoading, setDataLoading] = useState(false);
@@ -569,6 +670,54 @@ export function StatForgeProvider({ children }: { children: React.ReactNode }) {
     [session, service, loadUserData, showToast],
   );
 
+  const createAttribute = useCallback(
+    async (input: { name: string; colorHex: string; icon: string }) => {
+      if (!session) throw new Error('Sessão expirada.');
+      const created = await service.createAttribute(session.userId, input);
+      await loadUserData(session, false);
+      showToast({
+        tone: 'success',
+        title: `Atributo "${created.name}" criado`,
+        subtitle: 'Já disponível em Metas, HUD e Radar.',
+        accentColor: created.colorHex,
+      });
+      return created;
+    },
+    [session, service, loadUserData, showToast],
+  );
+
+  const updateAttribute = useCallback(
+    async (
+      attributeId: string,
+      input: { name?: string; colorHex?: string; icon?: string },
+    ) => {
+      if (!session) throw new Error('Sessão expirada.');
+      const updated = await service.updateAttribute(session.userId, attributeId, input);
+      await loadUserData(session, false);
+      showToast({
+        tone: 'success',
+        title: `Atributo "${updated.name}" atualizado`,
+        accentColor: updated.colorHex,
+      });
+      return updated;
+    },
+    [session, service, loadUserData, showToast],
+  );
+
+  const deleteAttribute = useCallback(
+    async (attributeId: string) => {
+      if (!session) throw new Error('Sessão expirada.');
+      await service.deleteAttribute(session.userId, attributeId);
+      await loadUserData(session, false);
+      showToast({
+        tone: 'neutral',
+        title: 'Atributo excluído',
+        subtitle: 'Metas vinculadas foram removidas.',
+      });
+    },
+    [session, service, loadUserData, showToast],
+  );
+
   const toggleGoal = useCallback(
     async (goalId: string, fromUndo = false) => {
       if (!session) return;
@@ -906,6 +1055,11 @@ export function StatForgeProvider({ children }: { children: React.ReactNode }) {
       triggerToastUndo,
       levelUpBanner,
       dismissLevelUp: () => setLevelUpBanner(null),
+      systemOverlay,
+      soundEnabled: feedbackPrefs.soundEnabled,
+      motionMode: feedbackPrefs.motionMode,
+      toggleSound,
+      setMotionMode,
       disciplineFeedback,
       dismissDisciplineFeedback: () => setDisciplineFeedback(null),
       briefingEvaluations,
@@ -920,6 +1074,9 @@ export function StatForgeProvider({ children }: { children: React.ReactNode }) {
       updateGoal,
       deleteGoal,
       toggleGoal,
+      createAttribute,
+      updateAttribute,
+      deleteAttribute,
       closeCurrentDayAndAdvance,
       resetSimulatedDate,
       resetDemoAccount,
@@ -969,6 +1126,10 @@ export function StatForgeProvider({ children }: { children: React.ReactNode }) {
       resumeToastTimer,
       triggerToastUndo,
       levelUpBanner,
+      systemOverlay,
+      feedbackPrefs,
+      toggleSound,
+      setMotionMode,
       disciplineFeedback,
       briefingEvaluations,
       signIn,
@@ -981,6 +1142,9 @@ export function StatForgeProvider({ children }: { children: React.ReactNode }) {
       updateGoal,
       deleteGoal,
       toggleGoal,
+      createAttribute,
+      updateAttribute,
+      deleteAttribute,
       closeCurrentDayAndAdvance,
       resetSimulatedDate,
       resetDemoAccount,

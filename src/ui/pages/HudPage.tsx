@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ChevronRight, Plus } from 'lucide-react';
+import { ChevronRight, History, Plus } from 'lucide-react';
 import {
   calculateTacticalRank,
   evaluateWeeklyBalance,
@@ -97,21 +97,38 @@ export function HudPage({ onRequestNewGoal }: { onRequestNewGoal: () => void }) 
     }
   };
 
+  // On mobile preview, prioritize pending goals first (max 3), avoiding redundancy
+  const previewGoals = [...todayGoals]
+    .sort((a, b) => {
+      const aDone = completedIds.has(a.id) ? 1 : 0;
+      const bDone = completedIds.has(b.id) ? 1 : 0;
+      return aDone - bDone;
+    })
+    .slice(0, 5);
+
   return (
-    <div className="space-y-5">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-sf-inteligencia">
-            Painel HUD {isDateSimulated ? '• Sandbox Demo' : ''}
+    <div className="space-y-3.5 lg:space-y-5">
+      {/* Compact single-line mobile header, full heading on desktop */}
+      <header className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="truncate font-mono text-xs tabular-nums text-sf-text-secondary lg:hidden">
+            {formatDateShortPtBr(effectiveDate)} · {todayScheduledCompletedCount}/{todayGoals.length}{' '}
+            feitas · +{xpEarnedToday} XP
+            {isDateSimulated ? ' · Demo' : ''}
           </p>
-          <h1 className="text-2xl font-bold tracking-tight text-sf-text">
-            {formatDateFullPtBr(effectiveDate)}
-          </h1>
-          <p className="mt-0.5 text-sm tabular-nums text-sf-text-secondary">
-            {todayGoals.length > 0
-              ? `${todayScheduledCompletedCount} de ${todayGoals.length} metas cumpridas hoje • +${xpEarnedToday} XP`
-              : 'Descanso neutro hoje — nenhuma meta agendada'}
-          </p>
+          <div className="hidden lg:block">
+            <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-sf-inteligencia">
+              Painel HUD {isDateSimulated ? '• Sandbox Demo' : ''}
+            </p>
+            <h1 className="text-2xl font-bold tracking-tight text-sf-text">
+              {formatDateFullPtBr(effectiveDate)}
+            </h1>
+            <p className="mt-0.5 text-sm tabular-nums text-sf-text-secondary">
+              {todayGoals.length > 0
+                ? `${todayScheduledCompletedCount} de ${todayGoals.length} metas cumpridas hoje • +${xpEarnedToday} XP`
+                : 'Descanso neutro hoje — nenhuma meta agendada'}
+            </p>
+          </div>
         </div>
 
         <button
@@ -151,9 +168,9 @@ export function HudPage({ onRequestNewGoal }: { onRequestNewGoal: () => void }) 
         onComplete={(goalId) => void handleToggle(goalId)}
       />
 
-      {/* 3 Primary Attributes with risk micro-states and independent recentStat */}
+      {/* 3 Primary Attributes — compact stack on mobile, 3-col grid on desktop */}
       <section aria-label="Atributos principais">
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-3 lg:gap-4">
+        <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-3 lg:gap-4">
           {primaryAttributes.map((attr) => {
             const riskState = getAttributeRiskState({
               attribute: attr,
@@ -183,16 +200,16 @@ export function HudPage({ onRequestNewGoal }: { onRequestNewGoal: () => void }) 
         </div>
       </section>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <section className="space-y-3 lg:col-span-7" aria-label="Metas de hoje">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">
+        <section className="space-y-2.5 lg:col-span-7" aria-label="Metas de hoje">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-base font-bold tabular-nums text-sf-text">
+            <h2 className="text-sm font-bold tabular-nums text-sf-text lg:text-base">
               Metas de hoje ({todayScheduledCompletedCount}/{todayGoals.length})
             </h2>
             <button
               type="button"
               onClick={() => setActiveTab('goals')}
-              className="inline-flex min-h-[44px] items-center gap-1 rounded-[10px] px-2.5 text-xs font-semibold text-sf-inteligencia hover:bg-sf-inteligencia/10"
+              className="inline-flex min-h-[40px] items-center gap-0.5 rounded-[10px] px-2 text-xs font-semibold text-sf-inteligencia hover:bg-sf-inteligencia/10"
             >
               <span>Ver todas</span>
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -208,75 +225,91 @@ export function HudPage({ onRequestNewGoal }: { onRequestNewGoal: () => void }) 
             />
           ) : (
             <div className="space-y-2">
-              {todayGoals.slice(0, 5).map((goal) => (
-                <GoalItem
-                  key={goal.id}
-                  goal={goal}
-                  attribute={attrMap.get(goal.attributeId)}
-                  completion={completionsToday.find((c) => c.goalId === goal.id)}
-                  bonusPercent={disciplineState?.bonusPercent ?? 0}
-                  isScheduledToday
-                  busy={busyGoalId === goal.id}
-                  onToggle={handleToggle}
-                />
+              {previewGoals.map((goal, idx) => (
+                <div key={goal.id} className={idx >= 3 ? 'hidden lg:block' : undefined}>
+                  <GoalItem
+                    goal={goal}
+                    attribute={attrMap.get(goal.attributeId)}
+                    completion={completionsToday.find((c) => c.goalId === goal.id)}
+                    bonusPercent={disciplineState?.bonusPercent ?? 0}
+                    isScheduledToday
+                    busy={busyGoalId === goal.id}
+                    onToggle={handleToggle}
+                  />
+                </div>
               ))}
             </div>
           )}
         </section>
 
-        <section className="space-y-3 lg:col-span-5" aria-label="Atividade recente">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-base font-bold text-sf-text">Atividade recente</h2>
-            <button
-              type="button"
-              onClick={() => setActiveTab('history')}
-              className="inline-flex min-h-[44px] items-center gap-1 rounded-[10px] px-2.5 text-xs font-semibold text-sf-text-secondary hover:bg-sf-elevated hover:text-sf-text"
-            >
-              <span>Histórico</span>
-              <ChevronRight className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </div>
+        {/* Compact link on mobile; full panel on desktop */}
+        <section className="lg:col-span-5" aria-label="Atividade recente">
+          <button
+            type="button"
+            onClick={() => setActiveTab('history')}
+            className="flex min-h-[44px] w-full items-center justify-between rounded-[12px] border border-sf-border/80 bg-sf-surface px-3.5 text-xs font-semibold text-sf-text-secondary hover:text-sf-text lg:hidden"
+          >
+            <span className="inline-flex items-center gap-2">
+              <History className="h-4 w-4 text-sf-inteligencia" aria-hidden="true" />
+              <span>Ver histórico recente ({xpEvents.length})</span>
+            </span>
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
+          </button>
 
-          <div className="rounded-[16px] border border-sf-border bg-sf-surface p-3.5">
-            {recentEvents.length === 0 ? (
-              <p className="py-4 text-center text-xs text-sf-text-secondary">
-                Conclua sua primeira meta para registrar XP aqui.
-              </p>
-            ) : (
-              <ul className="divide-y divide-sf-border">
-                {recentEvents.map((ev) => {
-                  const attr = attrMap.get(ev.attributeId);
-                  const theme = getAttributeTheme(attr?.slug ?? 'inteligencia');
-                  const positive = ev.deltaXp >= 0;
-                  return (
-                    <li key={ev.id} className="flex items-center justify-between gap-3 py-2.5">
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <span
-                          aria-hidden="true"
-                          className="h-2.5 w-2.5 shrink-0 rounded-full"
-                          style={{ backgroundColor: theme.color }}
-                        />
-                        <div className="min-w-0">
-                          <p className="truncate text-xs font-medium text-sf-text">
-                            {ev.note ?? attr?.name ?? 'Evento de XP'}
-                          </p>
-                          <p className="font-mono text-[10px] text-sf-text-muted">
-                            {formatDateShortPtBr(ev.eventDate)}
-                            {ev.bonusPercent > 0 ? ` • +${ev.bonusPercent}% bônus` : ''}
-                          </p>
+          <div className="hidden space-y-3 lg:block">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base font-bold text-sf-text">Atividade recente</h2>
+              <button
+                type="button"
+                onClick={() => setActiveTab('history')}
+                className="inline-flex min-h-[44px] items-center gap-1 rounded-[10px] px-2.5 text-xs font-semibold text-sf-text-secondary hover:bg-sf-elevated hover:text-sf-text"
+              >
+                <span>Histórico</span>
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="rounded-[16px] border border-sf-border bg-sf-surface p-3.5">
+              {recentEvents.length === 0 ? (
+                <p className="py-4 text-center text-xs text-sf-text-secondary">
+                  Conclua sua primeira meta para registrar XP aqui.
+                </p>
+              ) : (
+                <ul className="divide-y divide-sf-border">
+                  {recentEvents.map((ev) => {
+                    const attr = attrMap.get(ev.attributeId);
+                    const theme = getAttributeTheme(attr ?? 'inteligencia');
+                    const positive = ev.deltaXp >= 0;
+                    return (
+                      <li key={ev.id} className="flex items-center justify-between gap-3 py-2.5">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span
+                            aria-hidden="true"
+                            className="h-2.5 w-2.5 shrink-0 rounded-full"
+                            style={{ backgroundColor: theme.color }}
+                          />
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-medium text-sf-text">
+                              {ev.note ?? attr?.name ?? 'Evento de XP'}
+                            </p>
+                            <p className="font-mono text-[10px] text-sf-text-muted">
+                              {formatDateShortPtBr(ev.eventDate)}
+                              {ev.bonusPercent > 0 ? ` • +${ev.bonusPercent}% bônus` : ''}
+                            </p>
+                          </div>
                         </div>
-                      </div>
-                      <span
-                        className="shrink-0 font-mono text-xs font-bold tabular-nums"
-                        style={{ color: positive ? theme.textColor : '#FF4D5A' }}
-                      >
-                        {positive ? `+${ev.deltaXp}` : ev.deltaXp} XP
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
+                        <span
+                          className="shrink-0 font-mono text-xs font-bold tabular-nums"
+                          style={{ color: positive ? theme.textColor : '#FF4D5A' }}
+                        >
+                          {positive ? `+${ev.deltaXp}` : ev.deltaXp} XP
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
           </div>
         </section>
       </div>

@@ -91,9 +91,16 @@ test.describe('StatForge Marco 2 + Evoluções Core — Validação E2E', () => 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');
 
-    // 1. Auth + cadastro de conta real
+    // 1. Auth + cadastro de conta real ([F4-3] BrandLogo PNG oficial + [F4-4] AuthPage limpa)
+    await expect(page.getByTestId('brand-logo')).toBeVisible();
+    await expect(page.getByTestId('brand-logo')).toHaveAttribute('src', '/icons/statforge-logo.png');
+    await expect
+      .poll(async () => page.getByTestId('brand-logo').evaluate((el) => (el as HTMLImageElement).naturalWidth))
+      .toBeGreaterThan(0);
+    await expect(page.getByText('Força, Inteligência, Energia & Disciplina')).toHaveCount(0);
     await expect(page.getByTestId('auth-mode-banner')).toContainText('Modo Local');
     await assertNoHorizontalOverflow(page, 'Auth 390x844');
+    await page.screenshot({ path: screenshotPath('21-auth-clean-mobile.png') });
 
     await page.getByTestId('auth-tab-signup').click();
     await page.getByTestId('auth-name-input').fill('Alice Real');
@@ -101,9 +108,11 @@ test.describe('StatForge Marco 2 + Evoluções Core — Validação E2E', () => 
     await page.getByTestId('auth-password-input').fill('senha123');
     await page.getByTestId('auth-submit-btn').click();
 
-    // 2. HUD inicial + Rank Tático + Escudos + Bônus Semanal + BottomNav >= 44x44
+    // 2. HUD inicial + [F4-1] Personagem começa em NV 01 (0 XP -> Nv.1, NÃO Nv.4!) + BrandLogo no header mobile
+    await expect(page.locator('header').getByTestId('brand-logo')).toBeVisible();
     await expect(page.getByTestId('discipline-hero-card')).toBeVisible();
     await expect(page.getByTestId('tactical-rank-badge')).toContainText('Recruta');
+    await expect(page.getByTestId('tactical-rank-badge')).toContainText('Nv.1');
     await expect(page.getByTestId('discipline-shields')).toBeVisible();
     await expect(page.getByTestId('weekly-balance-status')).toBeVisible();
     await assertNoHorizontalOverflow(page, 'HUD real 390x844');
@@ -111,6 +120,7 @@ test.describe('StatForge Marco 2 + Evoluções Core — Validação E2E', () => 
     for (const tab of ['hud', 'goals', 'training', 'discipline', 'profile']) {
       await assertMinTouchTarget(page.getByTestId(`nav-${tab}`), `nav-${tab} 390px`);
     }
+    await assertMinTouchTarget(page.getByTestId('mobile-sound-toggle'), 'mobile-sound-toggle 390px');
 
     // 3. Conta Real NÃO pode exibir SANDBOX DEMO; exibe Calendário Real + contagem regressiva
     await page.getByTestId('nav-discipline').click();
@@ -324,9 +334,70 @@ test.describe('StatForge Marco 2 + Evoluções Core — Validação E2E', () => 
     await expect(page.getByTestId('discipline-xp')).toContainText('0 / 100 XP');
     await expect(page.getByTestId('attribute-card-energia')).toContainText('5,0 km/sem');
 
-    // 7. Perfil: Madrugada Amiga (cutoff 02h) + Histórico (sem eventos de treino/corrida) + Export Backup JSON
+    // 7. Perfil: [F4-1] Nível Global por XP Total, [F4-2] Atributos Customizáveis + Radar dinâmico N eixos, [F3-1] Som/Movimento, Madrugada Amiga + Backup JSON
     await page.getByTestId('nav-profile').click();
     await assertNoHorizontalOverflow(page, 'Perfil 390x844');
+    await expect(page.getByTestId('character-level-label')).toContainText('NV 01 · Recruta');
+    await expect(page.getByTestId('character-xp-label')).toContainText('110 / 250 XP');
+    await expect(page.getByTestId('attribute-diamond-chart')).toBeVisible();
+    await expect(page.getByTestId('attribute-diamond-chart')).toHaveAttribute('data-axis-count', '4');
+    await expect(page.getByTestId('attribute-diamond-chart')).toContainText('FORÇA');
+    await expect(page.getByTestId('attribute-diamond-chart')).toContainText('INTELIGÊNCIA');
+    await expect(page.getByTestId('attribute-diamond-chart')).toContainText('ENERGIA');
+    await expect(page.getByTestId('attribute-diamond-chart')).toContainText('DISCIPLINA');
+
+    // [F4-2] Guardrail: Disciplina é fixa (sem editar/excluir)
+    await expect(page.getByTestId('my-attributes-section')).toBeVisible();
+    await expect(page.getByTestId('attr-fixed-badge-disciplina')).toContainText('Fixo');
+    await expect(page.getByTestId('attr-edit-disciplina')).toHaveCount(0);
+    await expect(page.getByTestId('attr-delete-disciplina')).toHaveCount(0);
+
+    // [F4-2] Criar atributo customizado "Carisma" -> Radar muda de 4 (diamante) para 5 eixos (pentágono)
+    await assertMinTouchTarget(page.getByTestId('attr-new-btn'), 'attr-new-btn 390px', 44, 44);
+    await page.getByTestId('attr-new-btn').click();
+    await page.getByTestId('attr-name-input').fill('Carisma');
+    await page.getByTestId('attr-color-EC4899').click();
+    await page.getByTestId('attr-icon-heart').click();
+    await page.getByTestId('attr-save-btn').click();
+    await expect(page.getByTestId('manage-attr-carisma')).toBeVisible();
+    await expect(page.getByTestId('attribute-diamond-chart')).toHaveAttribute('data-axis-count', '5');
+    await assertNoHorizontalOverflow(page, 'Perfil Radar 5 eixos 390x844');
+
+    await dismissTransientToasts(page);
+    await page.getByTestId('attribute-diamond-chart').scrollIntoViewIfNeeded();
+    await page.screenshot({ path: screenshotPath('20-profile-radar-5axis-mobile.png') });
+
+    // [F4-2] Editar atributo "Inteligência" -> "Foco"
+    await page.getByTestId('attr-edit-inteligencia').click();
+    await page.getByTestId('attr-name-input').fill('Foco');
+    await page.getByTestId('attr-save-btn').click();
+    await expect(page.getByTestId('manage-attr-inteligencia')).toContainText('Foco');
+    await expect(page.getByTestId('attribute-diamond-chart')).toContainText('FOCO');
+
+    // [F4-2] Excluir "Carisma" (volta p/ 4 eixos) e "Foco" (vai p/ 3 eixos — triângulo!)
+    await page.getByTestId('attr-delete-carisma').click();
+    await page.getByTestId('confirm-delete-btn').click();
+    await expect(page.getByTestId('attribute-diamond-chart')).toHaveAttribute('data-axis-count', '4');
+
+    await page.getByTestId('attr-delete-inteligencia').click();
+    await page.getByTestId('confirm-delete-btn').click();
+    await expect(page.getByTestId('attribute-diamond-chart')).toHaveAttribute('data-axis-count', '3');
+    await assertNoHorizontalOverflow(page, 'Perfil Radar 3 eixos 390x844');
+
+    // [F4-2] Excluir "Energia" -> resta 1 único primary ("Força"), bloqueando exclusão do último!
+    await page.getByTestId('attr-delete-energia').click();
+    await page.getByTestId('confirm-delete-btn').click();
+    await expect(page.getByTestId('attr-delete-forca')).toHaveCount(0);
+    await expect(page.getByTestId('attr-edit-forca')).toBeVisible();
+
+    // [F3-1] Testar Mute + Movimento: Suave persistidos por dispositivo
+    await assertMinTouchTarget(page.getByTestId('profile-sound-toggle'), 'profile-sound-toggle 390px');
+    await assertMinTouchTarget(page.getByTestId('profile-motion-soft'), 'profile-motion-soft 390px');
+    await page.getByTestId('profile-sound-toggle').click();
+    await expect(page.getByTestId('profile-sound-toggle')).toHaveAttribute('aria-pressed', 'false');
+    await page.getByTestId('profile-motion-soft').click();
+    await expect(page.getByTestId('profile-motion-soft')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-sf-motion]')).toHaveAttribute('data-sf-motion', 'soft');
 
     // Checar switcher Perfil -> Histórico -> Perfil
     await page.getByTestId('profile-switcher-history').click();
@@ -339,7 +410,7 @@ test.describe('StatForge Marco 2 + Evoluções Core — Validação E2E', () => 
     await page.getByTestId('cutoff-hour-2').click();
     await expect(page.getByTestId('cutoff-hour-2')).toHaveAttribute('aria-pressed', 'true');
 
-    // Reload e verificar persistência de tudo (incluindo Madrugada Amiga e PRs manuais)
+    // Reload e verificar persistência de tudo (incluindo Madrugada Amiga, PRs manuais, Mute e Movimento Suave)
     await page.reload();
     await page.getByTestId('nav-training').click();
     await expect(page.getByRole('heading', { name: 'Treino A — Superior Editado' })).toBeVisible();
@@ -354,6 +425,9 @@ test.describe('StatForge Marco 2 + Evoluções Core — Validação E2E', () => 
 
     await page.getByTestId('nav-profile').click();
     await expect(page.getByTestId('cutoff-hour-2')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('profile-sound-toggle')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByTestId('profile-motion-soft')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-sf-motion]')).toHaveAttribute('data-sf-motion', 'soft');
 
     // Exportar Backup JSON v2 (incluindo exercisePRs)
     const downloadPromise = page.waitForEvent('download');
@@ -414,11 +488,12 @@ test.describe('StatForge Marco 2 + Evoluções Core — Validação E2E', () => 
     await expect(page.getByTestId('attribute-risk-forca')).toContainText('-45 XP');
     await expect(page.getByTestId('attribute-demotion-warning-forca')).toBeVisible();
     await expect(page.getByTestId('next-action-card')).toBeVisible();
-    await expect(page.getByTestId('attribute-card-forca')).toContainText('Livre');
-    await expect(page.getByTestId('attribute-card-energia')).toContainText('Livre');
+    await expect(page.getByTestId('attribute-card-forca')).toContainText('Academia');
+    await expect(page.getByTestId('attribute-card-energia')).toContainText('Corrida');
     await assertNoHorizontalOverflow(page, 'HUD Demo 390x844');
 
     await page.screenshot({ path: screenshotPath('08-hud-mobile-m2.png') });
+    await page.screenshot({ path: screenshotPath('19-hud-clean-mobile.png') });
 
     // Concluir APENAS a meta de Inteligência (+25 XP => 105 XP => NV 02, 5/150, Tudo feito 1/1)
     // Deixar Força (0/1) e Energia (0/1) sem fazer!
@@ -493,10 +568,20 @@ test.describe('StatForge Marco 2 + Evoluções Core — Validação E2E', () => 
     await expect(page.getByTestId('attribute-level-forca')).toContainText('NV 02');
     await expect(page.getByTestId('attribute-xp-forca')).toContainText('20 / 150 XP');
 
-    // Testar check-in no dia real após Resetar Demo
-    const demoToggle = page.locator('[data-testid^="goal-toggle-"]').first();
-    await demoToggle.click();
-    await expect(demoToggle).toHaveAttribute('aria-pressed', 'true');
+    // [F3-1] Testar 3 check-ins rápidos seguidos na Demo sem travar clique por overlay (pointer-events-none) e zero overflow transitório
+    const pendingToggles = page.locator('[data-testid^="goal-toggle-"][aria-pressed="false"]');
+    expect(await pendingToggles.count()).toBe(3);
+    for (let i = 0; i < 3; i += 1) {
+      await pendingToggles.first().click();
+      await assertNoHorizontalOverflow(page, `Rapid check-in ${i + 1} 390x844`);
+    }
+    await expect(page.locator('[data-testid^="goal-toggle-"][aria-pressed="true"]')).toHaveCount(3);
+
+    // [F3-1] Validar prefers-reduced-motion sem erros
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.getByTestId('nav-profile').click();
+    await expect(page.getByTestId('attribute-diamond-chart')).toBeVisible();
+    await page.getByTestId('nav-hud').click();
 
     // Testar Briefing de Ontem via syncPendingDays real (simular retorno após 2 dias pendentes + reload)
     await page.evaluate(() => {
@@ -565,8 +650,14 @@ test.describe('StatForge Marco 2 + Evoluções Core — Validação E2E', () => 
     await assertNoHorizontalOverflow(page, 'RunLogModal 360x800');
     await page.getByRole('button', { name: 'Cancelar' }).click();
 
-    // Sub-aba Histórico via Perfil em 360px
+    // Sub-aba Perfil + Gráfico de Diamante + Modal Novo Atributo + Histórico em 360px
+    await assertMinTouchTarget(page.getByTestId('mobile-sound-toggle'), 'mobile-sound-toggle 360px');
     await page.getByTestId('nav-profile').click();
+    await expect(page.getByTestId('attribute-diamond-chart')).toBeVisible();
+    await assertNoHorizontalOverflow(page, 'Perfil com Diamante 360x800');
+    await page.getByTestId('attr-new-btn').click();
+    await assertNoHorizontalOverflow(page, 'AttributeFormModal 360x800');
+    await page.getByRole('button', { name: 'Cancelar' }).click();
     await page.getByTestId('profile-switcher-history').click();
     await assertNoHorizontalOverflow(page, 'Histórico Demo 360x800');
 
@@ -596,9 +687,14 @@ test.describe('StatForge Marco 2 + Evoluções Core — Validação E2E', () => 
     await page.getByTestId('auth-demo-btn').click();
 
     await expect(page.getByTestId('sidebar-hud')).toBeVisible();
+    await expect(page.locator('aside').getByTestId('brand-logo')).toBeVisible();
+    await expect(page.getByTestId('sidebar-user-name')).toBeVisible();
+    await expect(page.getByTestId('sidebar-user-name')).toContainText('Explorador Demo');
+    await expect(page.getByTestId('sidebar-sound-toggle')).toBeVisible();
     await expect(page.getByTestId('nav-hud')).toBeHidden();
     await assertNoHorizontalOverflow(page, 'HUD Desktop 1280x800');
     await page.screenshot({ path: screenshotPath('10-hud-desktop-m2.png') });
+    await page.screenshot({ path: screenshotPath('18-desktop-sidebar-name.png') });
 
     // Academia Desktop: tabela <table> visível + banner independente + [P4] Editar PR direto na tabela
     await page.getByTestId('sidebar-workout').click();

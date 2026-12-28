@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Cloud, Eye, EyeOff, HardDrive, Loader2, Sparkles } from 'lucide-react';
+import { Eye, EyeOff, HardDrive, Loader2, Sparkles } from 'lucide-react';
+import { BrandLogo } from '../components/BrandLogo';
 import { useStatForge } from '../context/StatForgeContext';
 
 export function AuthPage() {
@@ -63,7 +64,6 @@ export function AuthPage() {
 
   return (
     <main className="relative flex min-h-screen w-full items-center justify-center overflow-hidden bg-sf-base px-4 py-8">
-      {/* Subtle tactical radial glow */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute -top-32 left-1/2 h-80 w-[560px] -translate-x-1/2 rounded-full opacity-20 blur-3xl"
@@ -74,41 +74,30 @@ export function AuthPage() {
       />
 
       <div className="relative w-full max-w-[420px]">
-        {/* Brand header */}
-        <div className="mb-6 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-[14px] border border-sf-inteligencia/45 bg-gradient-to-br from-sf-inteligencia/20 to-sf-disciplina-violet/25 font-mono text-lg font-bold text-sf-disciplina-gold shadow-sf-inteligencia">
-            SF
-          </div>
+        {/* Official Brand Logo */}
+        <div className="mb-6 flex flex-col items-center text-center">
+          <BrandLogo size="lg" className="shadow-sf-inteligencia" />
           <h1 className="mt-3 text-2xl font-bold tracking-tight text-sf-text">StatForge</h1>
           <p className="mt-1 text-sm text-sf-text-secondary">
             Evolua atributos reais com disciplina diária.
           </p>
         </div>
 
-        {/* Persistence mode banner */}
-        <div
-          data-testid="auth-mode-banner"
-          className={`mb-4 flex items-start gap-2.5 rounded-[12px] border p-3 text-xs leading-relaxed ${
-            mode === 'local'
-              ? 'border-sf-disciplina-gold/45 bg-sf-disciplina-gold/10 text-sf-disciplina-gold'
-              : 'border-sf-inteligencia/45 bg-sf-inteligencia/10 text-sf-inteligencia'
-          }`}
-        >
-          {mode === 'local' ? (
+        {/* Show persistence notice ONLY in local fallback mode */}
+        {mode === 'local' && (
+          <div
+            data-testid="auth-mode-banner"
+            className="mb-4 flex items-start gap-2.5 rounded-[12px] border border-sf-disciplina-gold/45 bg-sf-disciplina-gold/10 p-3 text-xs leading-relaxed text-sf-disciplina-gold"
+          >
             <HardDrive className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          ) : (
-            <Cloud className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          )}
-          <p>
-            {mode === 'local'
-              ? 'Modo Local ativo (sem Supabase configurado). Seus dados ficam salvos isoladamente por conta neste navegador.'
-              : 'Conectado ao Supabase (sync na nuvem e RLS ativos).'}
-          </p>
-        </div>
+            <p>
+              Modo Local ativo (sem Supabase configurado). Seus dados ficam salvos isoladamente por
+              conta neste navegador.
+            </p>
+          </div>
+        )}
 
-        {/* Auth Card */}
         <section className="rounded-[16px] border border-sf-border bg-sf-surface p-5 shadow-sf-card">
-          {/* Tabs */}
           <div
             role="tablist"
             aria-label="Autenticação"
@@ -266,10 +255,6 @@ export function AuthPage() {
             </>
           )}
         </section>
-
-        <p className="mt-4 text-center text-[11px] text-sf-text-muted">
-          Força, Inteligência, Energia & Disciplina
-        </p>
       </div>
     </main>
   );

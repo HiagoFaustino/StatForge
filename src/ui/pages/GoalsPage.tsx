@@ -130,7 +130,7 @@ export function GoalsPage({
           Todos
         </button>
         {primaryAttributes.map((attr) => {
-          const theme = getAttributeTheme(attr.slug);
+          const theme = getAttributeTheme(attr);
           const active = attrFilter === attr.id;
           return (
             <button

@@ -5,6 +5,9 @@
 
 ## A Fazer
 
+### Fase 4 (`[F4-1]` a `[F4-4]` — Concluído)
+*(Todas as tarefas da Fase 4 foram implementadas e aprovadas pelo QA.)*
+
 ### Melhoria `[P4]` — Editar Sessão de Treino + PR Manual por Exercício (Concluído)
 *(Implementado e aprovado pelo QA.)*
 
@@ -14,11 +17,8 @@
 ### Marco 2 — Academia & Corrida (Independentes/Organização) + Evoluções Core (Concluído)
 *(Todas as tarefas do Marco 2 + Evoluções Core foram implementadas e aprovadas pelo QA.)*
 
-### Backlog Futuro (Fase 3+)
-- [ ] **Sons e Animações "Sistema Vivo" (`[F3-1]`, vibe Sistema de RPG / Solo Leveling)**: feedback sonoro sintetizado via Web Audio API (cliques táteis, conclusão de meta, XP, Level-Up, PR batido, queda/Escudo) + animações HUD fluidas (entrada de painéis, barras pulsando, flash de Level-Up/PR) com toggle Som ON/OFF e respeito a `prefers-reduced-motion`. *(Em debate no swarm antes de implementar.)*
-- [ ] **Status do Perfil + Gráfico de Diamante / Radar (`[F3-2]`)**: painel no Perfil mostrando os 4 atributos (**Força**, **Inteligência**, **Energia**, **Disciplina**) com gráfico de diamante/radar em SVG puro responsivo, níveis, XP e Rank Tático.
+### Backlog Futuro (Fase 5+)
 - [ ] **Publicação Web / Deploy HTTPS (`[F3-3]`)**: publicar o PWA online (aguardando escolha do provedor de hospedagem e se conecta Supabase agora).
-- [ ] **Atributos customizáveis**: permitir ao usuário criar, editar e personalizar novos atributos além dos 4 iniciais.
 - [ ] **Modo Férias / Pausa explícita**: pausar metas/penalidades em viagens longas.
 
 ## Em Andamento
@@ -53,3 +53,8 @@
 - [x] **Complementar `docs/DESIGN_SYSTEM.md` (`[P4]`)** (`ui-ux`): botão `Editar` (`Pencil`, `≥44×44px`) nas sessões recentes + `Editar PR` / `ExercisePRModal` com badge `Manual` vs `Sessão` e `Limpar PR manual`.
 - [x] **Implementar `[P4]`** (`dev`): edição de sessões (`WorkoutSessionModal` em modo edição) + PR manual por exercício (`ExercisePRModal`, `exercise_prs` no Local/Supabase/Backup JSON v2, 100% desvinculado de metas/XP/Disciplina); 27/27 Vitest verdes.
 - [x] **Validar `[P4]`** (`qa`): `src/core/` puro, RLS nas 11 tabelas de `supabase/schema.sql`, desacoplamento total confirmado, `tsc`, `vitest` (27/27), `build` e Playwright (`4/4` em `360x800`, `390x844` e `1280x800`) aprovados cobrindo edição de sessão, PR manual `kg`/`reps` (`Manual`), `Limpar PR manual` (`Sessão`), persistência pós-reload, Backup JSON v2, zero overflow, alvos `≥44px`, zero erros de console e screenshots.
+- [x] **Implementar e validar `[F3-1]` (Sistema Vivo — Web Audio API singleton + animações GPU-only + `FeedbackOverlay` não-bloqueante + Mute 1-clique + preferências por dispositivo), `[F3-2]` (Card de Status + Gráfico de Diamante SVG 4 eixos no Perfil) e `[F3-4]` (Painel HUD mobile limpo + nome do usuário no topo esquerdo desktop)** (`ui-ux`, `dev`, `qa`): pureza `src/core/` confirmada, `npx tsc --noEmit`, `npm run test` (**7 files, 29/29**), `npm run build` e Playwright (`4/4` em `360x800`, `390x844` e `1280x800`) aprovados com zero `console.error`/`NotAllowedError`, 3 check-ins rápidos sem travamento, Mute + `Movimento: Suave` pós-reload, `prefers-reduced-motion`, `AttributeDiamondChart` sem overflow, `sidebar-user-name` e screenshots de evidência.
+- [x] **Especificar Fase 4 (`[F4-1]`–`[F4-4]`) em `docs/ARQUITETURA.md` e `TAREFAS.md`** (`arquiteto`): curva `calculateCharacterProgress` por XP total (`250 + (L-1)*100`, `0 XP → Nv.1`), novo `TacticalRank` baseado em `characterLevel`, contratos `createAttribute`/`updateAttribute`/`deleteAttribute` com guardrails (`Disciplina` fixa, `1..7` atributos `primary`), `getWeeklyBalanceProgress` dinâmico, Radar `N` eixos e confirmação de compatibilidade 100% sem migração destrutiva em `supabase/schema.sql`.
+- [x] **Especificar Fase 4 (`[F4-1]`–`[F4-4]`) em `docs/DESIGN_SYSTEM.md`** (`ui-ux`): barra global do personagem (`NV 01`), `Meus Atributos` + `AttributeFormModal` (8 swatches WCAG AA + 12 ícones + cadeado `Fixo` na Disciplina), Radar dinâmico de `N` eixos, `BrandLogo` e `AuthPage` limpa.
+- [x] **Implementar Fase 4 (`[F4-1]`–`[F4-4]`)** (`dev`): nível global por XP total (`0 XP → NV 01`), CRUD de atributos `primary` + Radar dinâmico de `N` eixos (`3`–`8`), `BrandLogo.tsx` com logo oficial `/icons/statforge-logo.png`, `AuthPage` limpa; **8 files, 32/32 Vitest verdes**.
+- [x] **Validar Fase 4 (`[F4-1]`–`[F4-4]`)** (`qa`): pureza `src/core/`, `tsc`, `vitest` (32/32), `build` (12 entries PWA incluindo `statforge-logo.png`) e Playwright (`4/4` em `360x800`, `390x844` e `1280x800`) aprovados cobrindo `NV 01 · Recruta` (`0 / 250 XP`), CRUD de atributos + bloqueio em `Disciplina` (`Fixo`) e último `primary`, Radar dinâmico (`4 → 5 → 4 → 3` eixos), logo oficial carregada (`naturalWidth > 0`) na Auth/header/sidebar, `AuthPage` sem rodapé de atributos, zero overflow, alvos `≥44px`, zero erros de console e screenshots de evidência.

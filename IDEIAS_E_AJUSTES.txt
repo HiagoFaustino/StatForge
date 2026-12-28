@@ -123,10 +123,36 @@ na conversa, registrar aqui antes de implementar.
        regra de 100% independente de metas diarias/XP/Disciplina.
 
 --------------------------------------------------------------------------------
-4. PROXIMOS A FAZER / BACKLOG (FASE 3+)
+4. FASE 4 — [IMPLEMENTADO E APROVADO]
+--------------------------------------------------------------------------------
+[F4-1] Nivel Global do Personagem baseado no XP TOTAL (nao soma dos niveis!)
+       - Problema: hoje o usuario ja comeca no Nivel 4 por somar os 4 atributos.
+       - Nova regra: Nivel do personagem calculado a partir do XP total somado
+         de todos os atributos (todo mundo comeca em Nv. 1 com 0 XP!).
+       - Rank Tatico Global agora deriva desse Nivel do Personagem.
+
+[F4-2] Atributos Principais Customizaveis (CRUD — exceto Disciplina)
+       - Permitir adicionar novos atributos, editar nome/cor/icone e excluir ou
+         arquivar atributos existentes (kind === 'primary').
+       - Disciplina (kind === 'special') permanece FIXA/protegida: nao pode
+         ser editada nem excluida.
+       - Grafico de Radar no Perfil adapta dinamicamente para N eixos (3=triangulo,
+         4=diamante, 5=pentagono, 6=hexagono, etc.).
+
+[F4-3] Logo oficial do StatForge (substituir badge "SF")
+       - Gerar imagem de logo oficial e exibir na tela de login, header mobile,
+         sidebar desktop e favicon/icones PWA (substituindo o texto "SF").
+
+[F4-4] Limpar tela de Login (AuthPage)
+       - Remover o rodape "Forca, Inteligencia, Energia & Disciplina".
+       - Remover o banner "Conectado ao Supabase (sync na nuvem e RLS ativos)."
+         quando estiver em modo Supabase/producao.
+
+--------------------------------------------------------------------------------
+5. PROXIMOS A FAZER / BACKLOG (FASE 5+)
 --------------------------------------------------------------------------------
 [F3-1] Sons e Animacoes "Sistema Vivo" (inspirado na sensacao de HUD tipo
-       Solo Leveling, sem copiar marca/assets) — [NO BACKLOG — EM DEBATE NO SWARM]
+       Solo Leveling, sem copiar marca/assets) — [IMPLEMENTADO E APROVADO]
        - Objetivo: tirar a sensacao "sem sal" adicionando feedback sonoro
          sintetizado (Web Audio API, sem depender de MP3 externos) e animacoes
          fluidas de abertura de paineis, check-in, ganho/queda de XP, Level-Up,
@@ -134,12 +160,17 @@ na conversa, registrar aqui antes de implementar.
        - Respeitar prefers-reduced-motion e incluir controle de Som ON/OFF
          (e volume/estilo) no Perfil.
 
-[F3-2] Card de Status do Perfil + Grafico de Diamante (Radar 4 eixos) — [NO BACKLOG]
+[F3-2] Card de Status do Perfil + Grafico de Diamante (Radar 4 eixos) — [IMPLEMENTADO E APROVADO]
        - Exibir no Perfil um resumo visual dos 4 atributos atuais
          (Forca, Inteligencia, Energia e Disciplina — confirmar se mantem
          Inteligencia ou renomeia para Foco) em formato de grafico de diamante
          (SVG puro leve, responsivo mobile/PC, zero dependencia pesada) +
          numeros de Nivel, XP e Rank Tatico.
+
+[F3-4] Limpeza visual do Painel HUD (foco mobile 360px-390px) — [IMPLEMENTADO E APROVADO]
+       - DisciplineHeroCard compacto no HUD sem caixas aninhadas, AttributeCard
+         enxuto com status inline, NextActionCard com acento lateral 3px,
+         header mobile em 1 linha e nome do usuario no topo esquerdo da sidebar.
 
 [F3-3] Publicacao Web (Deploy HTTPS) — [AGUARDANDO PROVEDOR]
        - O app ja e Web App PWA; falta apenas publicar online (ex.: Vercel,

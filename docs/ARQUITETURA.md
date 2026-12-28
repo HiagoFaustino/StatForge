@@ -32,7 +32,7 @@ statforge/
 ├── supabase/
 │   └── schema.sql                    # DDL Postgres (10 tabelas), índices, RLS e trigger de onboarding
 ├── public/
-│   └── icons/                        # Ícones PWA (192x192, 512x512, svg)
+│   └── icons/                        # Ícones PWA + statforge-logo.png ([F4-3])
 ├── src/
 │   ├── main.tsx                      # Bootstrap React + registro PWA
 │   ├── App.tsx                       # Composição do AppDataProvider + navegação principal
@@ -44,18 +44,22 @@ statforge/
 │   │   │   ├── goal.ts               # Goal, GoalCompletion, DayOfWeek, DTOs
 │   │   │   ├── discipline.ts         # DisciplineState (streakShields), DailyEvaluation, AttributePenaltyDetail
 │   │   │   ├── history.ts            # XpEvent, XpEventSource
-│   │   │   ├── workout.ts            # WorkoutSession, WorkoutEntry (weight|reps), WorkoutSessionWithEntries
+│   │   │   ├── workout.ts            # WorkoutSession, WorkoutEntry (weight|reps), ExercisePersonalRecord
 │   │   │   ├── run.ts                # RunLog
 │   │   │   └── backup.ts             # LocalBackupPayload (schemaVersion: 2)
+│   │   ├── events/
+│   │   │   └── feedback.ts           # [F3-1] FeedbackEvent, FeedbackEffectSink, noopFeedbackSink, coalescência
 │   │   ├── rules/
 │   │   │   ├── index.ts
 │   │   │   ├── date.ts               # DateKey, getDayOfWeekFromDateKey, addDays, listDateKeysBetween, getIsoWeekKey
-│   │   │   ├── xp.ts                 # Curva de XP, níveis, bônus %, penalidade Hardcore 30% (piso 0 XP)
+│   │   │   ├── xp.ts                 # Curva de XP, GOAL_XP_MIN/MAX (5..100), níveis, bônus %, penalidade Hardcore 30%
 │   │   │   ├── discipline.ts         # Motor da Disciplina (streak, bônus %, escudo 14d, penalidade 30%, teto 3 quedas)
-│   │   │   ├── rank.ts               # Rank Tático Global + Bônus de Equilíbrio Semanal (+50 XP Disciplina)
+│   │   │   ├── rank.ts               # [F4-1] Nível Global do Personagem (XP total) + Rank Tático + Equilíbrio Semanal
+│   │   │   ├── attributes.ts         # [F4-2] Slug único, limites MIN/MAX e validação de CRUD de atributos
+│   │   │   ├── diamond.ts            # [F3-2/F4-2] Radar dinâmico de N eixos (3=triângulo, 4=diamante, 5=pentágono...)
 │   │   │   ├── nextAction.ts         # Seletor da "Próxima Ação" + micro-estados de risco por atributo
-│   │   │   ├── workout.ts            # Volume, PR e Tabela de Evolução de Academia + recentStat (desvinculado)
-│   │   │   └── run.ts                # Pace, meta mínima e Tabela de Evolução de Corrida + recentStat (desvinculado)
+│   │   │   ├── workout.ts            # Volume, PR (manual/sessão) e Tabela de Evolução de Academia + recentStat
+│   │   │   └── run.ts                # Pace, meta mínima e Tabela de Evolução de Corrida + recentStat
 │   │   ├── repositories/
 │   │   │   ├── index.ts
 │   │   │   ├── auth.ts               # AuthRepository (+ updateProfilePreferences, resetDemoAccount)
@@ -63,20 +67,23 @@ statforge/
 │   │   │   ├── goals.ts              # GoalRepository (+ purgeFutureCompletions)
 │   │   │   ├── discipline.ts         # DisciplineRepository (+ purgeFutureEvaluations)
 │   │   │   ├── history.ts            # HistoryRepository (+ purgeFutureEvents)
-│   │   │   ├── workout.ts            # WorkoutRepository (independente)
+│   │   │   ├── workout.ts            # WorkoutRepository (independente, + updateSession e PRs manuais)
 │   │   │   ├── run.ts                # RunRepository (independente)
 │   │   │   └── provider.ts           # AppDataProvider, DataMode, BackupCapableProvider
 │   │   ├── services/
-│   │   │   └── statforgeService.ts   # Casos de uso puros (goals, evaluateDay, syncPendingDays, sandbox, workouts, runs)
+│   │   │   └── statforgeService.ts   # Casos de uso puros (+ FeedbackEffectSink opcional)
 │   │   └── __tests__/
 │   │       ├── date.test.ts
 │   │       ├── xp.test.ts
 │   │       ├── discipline.test.ts
 │   │       ├── rank.test.ts
 │   │       ├── workout.test.ts
-│   │       └── run.test.ts
+│   │       ├── run.test.ts
+│   │       └── feedback.test.ts      # Coalescência de eventos + normalização do diamante
 │   ├── infra/
 │   │   ├── index.ts                  # detectDataMode(), isTimeSimulatorFlagEnabled(), createAppDataProvider()
+│   │   ├── audio/
+│   │   │   └── systemSynth.ts        # [F3-1] Web Audio API singleton + preferências por dispositivo
 │   │   ├── supabase/
 │   │   │   ├── client.ts
 │   │   │   ├── mappers.ts
@@ -366,10 +373,28 @@ export interface AuthRepository {
   onAuthStateChange(listener: (session: Session | null) => void): () => void;
 }
 
+export interface CreateAttributeInput {
+  name: string;     // 2..24 caracteres (trimmed)
+  colorHex: string; // '#RRGGBB' (paleta neon WCAG AA)
+  icon: string;     // chave de ícone Lucide suportado
+}
+
+export interface UpdateAttributeInput {
+  name?: string;
+  colorHex?: string;
+  icon?: string;
+}
+
 export interface StatsRepository {
   listAttributes(userId: string): Promise<Attribute[]>;
   getAttributeById(userId: string, attributeId: string): Promise<Attribute | null>;
   getAttributeBySlug(userId: string, slug: string): Promise<Attribute | null>;
+  createAttribute(
+    userId: string,
+    input: CreateAttributeInput & { slug: string; sortOrder: number },
+  ): Promise<Attribute>;
+  updateAttribute(userId: string, attributeId: string, input: UpdateAttributeInput): Promise<Attribute>;
+  deleteAttribute(userId: string, attributeId: string): Promise<void>;
   updateAttributeProgress(userId: string, attributeId: string, totalXp: number, level: number): Promise<Attribute>;
 }
 
@@ -552,22 +577,43 @@ Regras na avaliação de `evaluationDate`:
      - Disciplina sofre `-40 XP` (piso `0 XP`).
      - Atributos principais com `0/N` metas concluídas sofrem a penalidade Hardcore `-30%` (§4.2).
 
-### 4.4 Rank Tático Global & Bônus de Equilíbrio Semanal (`src/core/rules/rank.ts`)
+### 4.4 Nível Global do Personagem, Rank Tático & Bônus de Equilíbrio Semanal (`src/core/rules/rank.ts`)
 
-- **Rank Tático Global** (soma dos níveis dos 4 atributos: `totalLevel = sum(level)`):
+- **Nível Global do Personagem (`[F4-1]` — baseado no XP TOTAL, NÃO na soma de níveis)**:
+  - `totalCharacterXp = sum(activeAttributes.map(a => a.totalXp))` (soma do XP de todos os atributos ativos — `primary` + `Disciplina`).
+  - Todo usuário novo começa com `0 XP` → **Nível 1 (`NV 01`, `0 / 250 XP`)**. Criar/excluir atributos customizados nunca infla artificialmente o nível.
+  - **Curva determinística**:
+    - `characterXpRequiredForNextLevel(L) = 250 + (L - 1) * 100`
+    - `minTotalXpForCharacterLevel(L) = 50 * (L - 1) * (L + 3)`
+    - Tabela: `Nv.1` (`0..249`, barra `250`), `Nv.2` (`250..599`, barra `350`), `Nv.3` (`600..1049`, barra `450`), `Nv.4` (`1050..1599`, barra `550`), `Nv.5` (`1600..2249`, barra `650`), `Nv.10` (`5850+`), `Nv.14` (`11050+`), `Nv.20` (`21850+`).
+  - `calculateCharacterProgress(totalCharacterXp): LevelProgress` retorna `level`, `totalXp`, `currentLevelMinXp`, `nextLevelMinXp`, `xpInCurrentLevel`, `xpRequiredForNextLevel`, `progressPercent`.
 
-| Soma de Níveis | `code` | `label` |
+- **Rank Tático Global (`calculateTacticalRank(attributes)` — derivado de `characterLevel`)**:
+
+| `characterLevel` | `code` | `label` |
 |---:|---|---|
-| `4 .. 7` | `recruta` | **Recruta** |
-| `8 .. 13` | `operador` | **Operador** |
-| `14 .. 21` | `veterano` | **Veterano** |
-| `22 .. 31` | `elite` | **Elite** |
-| `32+` | `forjado` | **Forjado** |
+| `1 .. 3` | `recruta` | **Recruta** *(início em Nv. 1)* |
+| `4 .. 7` | `operador` | **Operador** |
+| `8 .. 13` | `veterano` | **Veterano** |
+| `14 .. 19` | `elite` | **Elite** |
+| `20+` | `forjado` | **Forjado** |
 
-- **Bônus de Equilíbrio Semanal (`WEEKLY_BALANCE_BONUS_XP = 50`)**:
-  - Identificador da semana: `getIsoWeekKey(dateKey)` (`'YYYY-Www'`, segunda a domingo, puro em `src/core/rules/date.ts`).
-  - Se dentro da semana calendário atual existem conclusões (`GoalCompletion`) em todos os **3 atributos principais** (`forca`, `inteligencia`, `energia`) e `disciplineState.lastWeeklyBalanceAwardWeek !== weekKey`:
-    - Credita `+50 XP` no atributo **Disciplina**, grava `XpEvent` (`source: 'weekly_balance_bonus'`) e atualiza `lastWeeklyBalanceAwardWeek = weekKey` (idempotente: no máximo 1x por semana).
+- **Bônus de Equilíbrio Semanal (`WEEKLY_BALANCE_BONUS_XP = 50`) — dinâmico para atributos customizados**:
+  - Identificador da semana: `getIsoWeekKey(dateKey)` (`'YYYY-Www'`, segunda a domingo).
+  - Considera todos os atributos `primary` ativos (`activePrimary = attributes.filter(a => a.isActive && a.kind === 'primary')`):
+    - Se `activePrimary.length >= 2`: exige ≥ 1 `GoalCompletion` na semana atual em **cada** atributo `primary` ativo.
+    - Se `activePrimary.length === 1`: exige ≥ 3 `GoalCompletion` na semana atual nesse atributo.
+  - Se cumprido e `disciplineState.lastWeeklyBalanceAwardWeek !== weekKey`: credita `+50 XP` na **Disciplina**, grava `XpEvent` (`source: 'weekly_balance_bonus'`) e marca `lastWeeklyBalanceAwardWeek = weekKey` (idempotente).
+
+### 4.4.1 CRUD de Atributos Principais Customizáveis (`[F4-2]` — `src/core/rules/attributes.ts`)
+
+- Constantes: `MIN_PRIMARY_ATTRIBUTES = 1`, `MAX_PRIMARY_ATTRIBUTES = 7` (até 8 eixos totais no Radar contando `Disciplina`).
+- `generateUniqueAttributeSlug(name, existingSlugs)`: normaliza acentos (`NFD`), gera kebab-case `[a-z0-9-]` (`2..48` chars), impede `'disciplina'` e resolve colisões com sufixo `-2`, `-3`, ...
+- **Guardrails obrigatórios em `StatForgeService`**:
+  - `createAttribute(userId, input)`: valida `name` (`2..24` chars), `colorHex` (`^#[0-9A-Fa-f]{6}$`), `icon`, e `activePrimary.length < MAX_PRIMARY_ATTRIBUTES`; cria com `kind: 'primary'`, `totalXp: 0`, `level: 1`, `isActive: true`.
+  - `updateAttribute(userId, attributeId, input)`: **bloqueia** qualquer edição se `attr.kind === 'special' || attr.slug === 'disciplina'` (`Disciplina` é fixa/protegida). Atualiza `name`, `colorHex` e `icon`, preservando `slug`, `totalXp` e `level` (assim, renomear `Força` mantém `recentStat` de Academia vinculado a `slug === 'forca'` e `Energia` a `slug === 'energia'`).
+  - `deleteAttribute(userId, attributeId)`: **bloqueia** se `attr.kind === 'special' || attr.slug === 'disciplina'` **OU** se `activePrimary.length <= MIN_PRIMARY_ATTRIBUTES` (`1`). Ao excluir um `primary`, remove o atributo e suas metas/conclusões/eventos vinculados (`ON DELETE CASCADE` no Postgres; limpeza equivalente no Local).
+- **Compatibilidade SQL (`supabase/schema.sql`)**: **ZERO migração destrutiva necessária** — `public.attributes` já possui `slug`, `name`, `kind`, `color_hex`, `icon`, `sort_order`, `is_active`, `UNIQUE (user_id, slug)`, RLS completo (`SELECT/INSERT/UPDATE/DELETE` por `auth.uid() = user_id`) e `ON DELETE CASCADE` nas FKs de `goals`, `goal_completions` e `xp_events`.
 
 ### 4.5 Micro-estados de Risco e Card "Próxima Ação" (`src/core/rules/nextAction.ts`)
 
@@ -663,7 +709,22 @@ export function resolveEffectiveDate(
 
 ---
 
-## 7. Checklist de Verificação Arquitetural (Marco 2)
+## 7. Sistema Vivo (`[F3-1]`) e Gráfico de Diamante (`[F3-2]`)
+
+- **Port & Adapter de Feedback (`src/core/events/feedback.ts` + `src/infra/audio/systemSynth.ts`)**:
+  - `src/core/` emite apenas eventos semânticos via `FeedbackEffectSink` opcional (default `noopFeedbackSink`), com coalescência por prioridade (`pickHighestPriorityFeedbackEvent`) para evitar sons/overlays sobrepostos.
+  - No Web, `systemSynth.ts` usa **1 único `AudioContext` singleton** (Web Audio API pura, volume `≤22%`, `resume()` em `try/catch`, ignora `document.hidden`), salvando preferências `{ soundEnabled, motionMode: 'full' | 'soft' }` **por dispositivo** em `statforge:v1:device:feedback`.
+  - No futuro React Native / Expo, substitui-se apenas o adapter (`expo-haptics` + `expo-av`) mantendo `src/core/` intacto.
+  - Animações CSS (`src/ui/styles/animations.css`) usam exclusivamente `transform`/`opacity` respeitando `prefers-reduced-motion`, e `FeedbackOverlay` é sempre não-bloqueante (`pointer-events-none`).
+- **Gráfico de Radar Dinâmico de `N` Eixos (`src/core/rules/diamond.ts` + `AttributeDiamondChart.tsx` — `[F3-2]`/`[F4-2]`)**:
+  - Normalização pura adaptada para `N` atributos ativos (`N >= 2`: `3` triângulo, `4` diamante, `5` pentágono, `6` hexágono, até `8` octógono), posicionando vértices em $\theta_i = -\frac{\pi}{2} + \frac{2\pi i}{N}$ (com fallback de losango fino se `N === 2`) em SVG puro responsivo no Perfil.
+- **Identidade e Login Limpo (`[F4-3]`/`[F4-4]`)**:
+  - `BrandLogo.tsx` renderiza `/icons/statforge-logo.png` na `AuthPage`, header mobile, `DesktopSidebar` (ao lado de `sidebar-user-name`) e favicon/PWA, substituindo o quadrado textual `"SF"`.
+  - `AuthPage.tsx` sem rodapé de lista fixa de atributos e exibindo banner de modo **apenas** quando `mode === 'local'` (oculto em `mode === 'supabase'`).
+
+---
+
+## 8. Checklist de Verificação Arquitetural (Marco 2 + Fase 3)
 
 - [ ] `src/core/` tem **zero** imports de DOM/browser/React/`@supabase`/`import.meta`.
 - [ ] Penalidade Hardcore **30%** (múltiplos de 5, piso `0 XP`, rebaixamento de nível permitido, teto 3 quedas offline) + Escudo de Disciplina (14d, máx. 2, máx. 1 auto-consumo em catch-up) + Rank Tático + Bônus de Equilíbrio semanal (`+50 XP`) cobertos por Vitest.

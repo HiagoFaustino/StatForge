@@ -51,32 +51,173 @@ export function DisciplineHeroCard({
 
   let statusKind: 'completed' | 'in_progress' | 'rest' | 'failed';
   let statusLabel: string;
+  let statusColor: string;
   let statusClasses: string;
   let StatusIcon = ShieldCheck;
 
   if (scheduledCount === 0) {
     statusKind = 'rest';
     statusLabel = 'Descanso neutro';
+    statusColor = '#CBD5E1';
     statusClasses = 'border-slate-500/40 bg-slate-500/15 text-slate-200';
     StatusIcon = Sun;
   } else if (completedCount === scheduledCount) {
     statusKind = 'completed';
     statusLabel = `Cumprido ${completedCount}/${scheduledCount}`;
+    statusColor = '#22C55E';
     statusClasses = 'border-sf-energia/45 bg-sf-energia/15 text-sf-energia';
     StatusIcon = ShieldCheck;
-  } else if (lastEvaluation?.status === 'failed' && state.currentStreak === 0 && completedCount === 0) {
+  } else if (
+    lastEvaluation?.status === 'failed' &&
+    state.currentStreak === 0 &&
+    completedCount === 0
+  ) {
     statusKind = 'failed';
-    statusLabel = `Em queda • ${completedCount}/${scheduledCount}`;
+    statusLabel = `Em queda · ${completedCount}/${scheduledCount}`;
+    statusColor = '#FF4D5A';
     statusClasses = 'border-sf-forca/50 bg-sf-forca/15 text-sf-forca';
     StatusIcon = ShieldAlert;
   } else {
     const missing = scheduledCount - completedCount;
     statusKind = 'in_progress';
     statusLabel = `${completedCount}/${scheduledCount} · faltam ${missing}`;
+    statusColor = '#FACC15';
     statusClasses = 'border-sf-disciplina-gold/45 bg-sf-disciplina-gold/15 text-sf-disciplina-gold';
     StatusIcon = Flame;
   }
 
+  // Compact HUD mode (clean, zero nested boxes on mobile)
+  if (!expanded) {
+    return (
+      <section
+        data-testid="discipline-hero-card"
+        data-status={statusKind}
+        className="sf-discipline-card relative overflow-hidden rounded-[16px] p-3.5 sm:p-5"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-gradient-to-br from-sf-disciplina-gold/20 to-sf-disciplina-violet/25 text-sf-disciplina-gold">
+              <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h2 className="truncate text-base font-bold leading-tight text-sf-text">
+                  Disciplina
+                </h2>
+                <span
+                  data-testid="discipline-level"
+                  className="shrink-0 font-mono text-xs font-bold tabular-nums text-sf-disciplina-gold"
+                >
+                  NV {String(progress.level).padStart(2, '0')}
+                </span>
+              </div>
+              {rankInfo && (
+                <p
+                  data-testid="tactical-rank-badge"
+                  className="truncate font-mono text-[10px] font-semibold text-sf-disciplina-violet-text"
+                >
+                  {rankInfo.label} · Nv.{rankInfo.totalLevel}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <span
+            data-testid="discipline-status-badge"
+            className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold tabular-nums"
+            style={{ color: statusColor }}
+          >
+            <StatusIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>{statusLabel}</span>
+          </span>
+        </div>
+
+        {/* XP Bar */}
+        <div className="mt-3">
+          <div
+            role="progressbar"
+            aria-label="Progresso de XP de Disciplina"
+            aria-valuenow={progress.xpInCurrentLevel}
+            aria-valuemin={0}
+            aria-valuemax={progress.xpRequiredForNextLevel}
+            className="h-2 w-full overflow-hidden rounded-full bg-sf-void"
+          >
+            <div
+              className="h-full rounded-full transition-all duration-300"
+              style={{
+                width: `${progress.progressPercent}%`,
+                background: 'linear-gradient(90deg, #FACC15 0%, #A855F7 100%)',
+                boxShadow:
+                  progress.progressPercent > 0 ? '0 0 10px rgba(250, 204, 21, 0.4)' : undefined,
+              }}
+            />
+          </div>
+          <div className="mt-1 flex items-center justify-between gap-2 font-mono text-[11px] tabular-nums">
+            <span data-testid="discipline-xp" className="text-sf-text-secondary">
+              {progress.xpInCurrentLevel} / {progress.xpRequiredForNextLevel} XP
+            </span>
+            <span
+              data-testid="discipline-best-streak"
+              className="text-sf-text-muted"
+            >
+              Rec {state.bestStreak}d
+            </span>
+          </div>
+        </div>
+
+        {/* Single clean metric strip — NO nested borders */}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-t border-sf-border/70 pt-2.5 text-xs">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono tabular-nums">
+            <span
+              data-testid="discipline-streak"
+              className="inline-flex items-center gap-1 font-bold text-sf-text"
+            >
+              <Flame className="h-3.5 w-3.5 text-sf-disciplina-gold" aria-hidden="true" />
+              {state.currentStreak}d
+            </span>
+            <span
+              data-testid="discipline-bonus"
+              className="inline-flex items-center gap-1 font-bold text-sf-disciplina-gold"
+            >
+              <Sparkles className="h-3 w-3" aria-hidden="true" />+{state.bonusPercent}% XP
+            </span>
+            <span
+              data-testid="discipline-shields"
+              className="inline-flex items-center gap-1 font-semibold text-[#38BDF8]"
+            >
+              <Shield className="h-3.5 w-3.5" aria-hidden="true" />
+              {state.streakShields}/{DISCIPLINE_SHIELD_MAX}
+            </span>
+          </div>
+
+          {onOpenDisciplineTab && (
+            <button
+              type="button"
+              onClick={onOpenDisciplineTab}
+              className="inline-flex min-h-[36px] items-center gap-0.5 rounded-[8px] px-1.5 text-xs font-semibold text-sf-disciplina-gold hover:bg-sf-disciplina-gold/10"
+            >
+              <span>Detalhes</span>
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+
+        {weeklyBalance && (
+          <p
+            data-testid="weekly-balance-status"
+            className="mt-1.5 font-mono text-[10px] tabular-nums text-sf-text-muted"
+          >
+            Equilíbrio semanal: {weeklyBalance.activePrimaryCount}/{weeklyBalance.totalPrimaryCount}
+            {weeklyBalance.alreadyAwarded
+              ? ` · ✓ +${WEEKLY_BALANCE_BONUS_XP} XP recebido`
+              : ` · +${WEEKLY_BALANCE_BONUS_XP} XP`}
+          </p>
+        )}
+      </section>
+    );
+  }
+
+  // Expanded mode (dedicated Discipline tab)
   return (
     <section
       data-testid="discipline-hero-card"
@@ -99,7 +240,7 @@ export function DisciplineHeroCard({
           </div>
           <div className="min-w-0">
             <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-sf-disciplina-violet-text">
-              {expanded ? 'Núcleo de Streak, Escudo & Bônus' : 'Atributo Especial'}
+              Núcleo de Streak, Escudo & Bônus
             </span>
             <h2 className="truncate text-lg font-bold tracking-tight text-sf-text">Disciplina</h2>
           </div>
@@ -131,7 +272,6 @@ export function DisciplineHeroCard({
         </div>
       </div>
 
-      {/* Discipline XP Bar */}
       <div className="mt-4">
         <div
           role="progressbar"
@@ -159,7 +299,6 @@ export function DisciplineHeroCard({
         </div>
       </div>
 
-      {/* Metrics grid */}
       <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
         <div className="rounded-[12px] border border-sf-border bg-sf-void/60 px-3 py-2.5">
           <p className="font-mono text-[10px] uppercase tracking-[0.08em] text-sf-text-secondary">
@@ -228,7 +367,6 @@ export function DisciplineHeroCard({
         </div>
       </div>
 
-      {/* Weekly Balance Indicator */}
       {weeklyBalance && (
         <div
           data-testid="weekly-balance-status"
@@ -253,19 +391,6 @@ export function DisciplineHeroCard({
               ? `✓ +${WEEKLY_BALANCE_BONUS_XP} XP recebido`
               : `Bônus: +${WEEKLY_BALANCE_BONUS_XP} XP na Disciplina`}
           </span>
-        </div>
-      )}
-
-      {onOpenDisciplineTab && (
-        <div className="mt-3 flex justify-end">
-          <button
-            type="button"
-            onClick={onOpenDisciplineTab}
-            className="inline-flex min-h-[44px] items-center gap-1 rounded-[10px] px-3 text-xs font-semibold text-sf-disciplina-gold transition-colors hover:bg-sf-disciplina-gold/10"
-          >
-            <span>Abrir aba Disciplina</span>
-            <ChevronRight className="h-4 w-4" aria-hidden="true" />
-          </button>
         </div>
       )}
     </section>

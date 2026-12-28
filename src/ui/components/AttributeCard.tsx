@@ -25,7 +25,7 @@ export function AttributeCard({
   highlighted = false,
   compact = false,
 }: AttributeCardProps) {
-  const theme = getAttributeTheme(attribute.slug);
+  const theme = getAttributeTheme(attribute);
   const Icon = theme.icon;
   const progress = calculateLevelProgress(attribute.totalXp);
   const remaining = progress.xpRequiredForNextLevel - progress.xpInCurrentLevel;
@@ -33,10 +33,10 @@ export function AttributeCard({
   return (
     <article
       data-testid={`attribute-card-${attribute.slug}`}
-      className="relative flex flex-col overflow-hidden rounded-[16px] border bg-sf-surface p-4 shadow-sf-card transition-colors duration-150"
+      className="relative flex flex-col overflow-hidden rounded-[14px] border bg-sf-surface p-3.5 transition-colors duration-150 sm:rounded-[16px] sm:p-4 lg:shadow-sf-card"
       style={{
-        borderColor: highlighted ? theme.color : 'var(--sf-border-subtle)',
-        boxShadow: highlighted ? `${theme.glow}, 0 8px 24px rgba(0,0,0,0.32)` : undefined,
+        borderColor: highlighted ? theme.color : 'rgba(36, 48, 68, 0.85)',
+        boxShadow: highlighted ? theme.glow : undefined,
       }}
     >
       <div
@@ -46,33 +46,29 @@ export function AttributeCard({
       />
 
       <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2.5">
+        <div className="flex min-w-0 items-center gap-2">
           <span
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px]"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px]"
             style={{ backgroundColor: theme.softBg, color: theme.color }}
           >
-            <Icon className="h-5 w-5" aria-hidden="true" />
+            <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
           </span>
-          <span className="truncate font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-sf-text-secondary">
+          <span className="truncate font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-sf-text">
             {attribute.name}
           </span>
         </div>
 
         <span
           data-testid={`attribute-level-${attribute.slug}`}
-          className="shrink-0 rounded-[8px] border px-2 py-1 font-mono text-xs font-bold tabular-nums"
-          style={{
-            borderColor: theme.borderColor,
-            backgroundColor: theme.softBg,
-            color: theme.textColor,
-          }}
+          className="shrink-0 font-mono text-xs font-bold tabular-nums"
+          style={{ color: theme.textColor }}
         >
           NV {String(progress.level).padStart(2, '0')}
         </span>
       </div>
 
       {/* XP Progress Bar */}
-      <div className="mt-4">
+      <div className="mt-2.5 sm:mt-3.5">
         <div
           role="progressbar"
           aria-label={`Progresso de XP de ${attribute.name}`}
@@ -82,7 +78,9 @@ export function AttributeCard({
           className="h-2 w-full overflow-hidden rounded-full bg-sf-void"
         >
           <div
-            className="h-full rounded-full transition-all duration-300"
+            className={`relative h-full overflow-hidden rounded-full transition-all duration-300 ${
+              highlighted ? 'sf-xp-sweep' : ''
+            }`}
             style={{
               width: `${progress.progressPercent}%`,
               backgroundColor: theme.color,
@@ -91,26 +89,26 @@ export function AttributeCard({
           />
         </div>
 
-        <div className="mt-2 flex items-center justify-between gap-2 font-mono text-xs tabular-nums">
+        <div className="mt-1.5 flex items-center justify-between gap-2 font-mono text-[11px] tabular-nums">
           <span data-testid={`attribute-xp-${attribute.slug}`} className="text-sf-text">
             {progress.xpInCurrentLevel} / {progress.xpRequiredForNextLevel} XP
           </span>
           {!compact ? (
-            <span className="text-sf-text-secondary">Faltam {remaining}</span>
+            <span className="text-sf-text-muted">Faltam {remaining}</span>
           ) : (
-            <span className="text-sf-text-secondary">Total {progress.totalXp}</span>
+            <span className="text-sf-text-muted">Total {progress.totalXp}</span>
           )}
         </div>
       </div>
 
-      {/* Daily Risk Micro-state */}
+      {/* Clean inline daily status (no nested pill borders) */}
       {riskState && (
         <div
           data-testid={`attribute-risk-${attribute.slug}`}
-          className="mt-3 space-y-1 text-xs"
+          className="mt-2 space-y-0.5 text-[11px]"
         >
           {riskState.status === 'protected' && (
-            <p className="inline-flex items-center gap-1.5 rounded-full border border-sf-energia/40 bg-sf-energia/12 px-2 py-0.5 font-semibold text-sf-energia">
+            <p className="inline-flex items-center gap-1 font-semibold text-sf-energia">
               <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span className="tabular-nums">
                 {riskState.completedCount >= riskState.scheduledCount
@@ -121,27 +119,26 @@ export function AttributeCard({
           )}
 
           {riskState.status === 'at_risk' && (
-            <div className="space-y-1">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-sf-disciplina-gold/45 bg-sf-disciplina-gold/12 px-2 py-0.5 font-semibold text-sf-disciplina-gold">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono tabular-nums">
+              <span className="inline-flex items-center gap-1 font-semibold text-sf-disciplina-gold">
                 <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>Em risco</span>
+                <span>
+                  0/{riskState.scheduledCount} hoje · -{riskState.potentialPenaltyXp} XP
+                </span>
               </span>
-              <p className="font-mono text-[11px] tabular-nums text-sf-text-secondary">
-                0/{riskState.scheduledCount} hoje · faça 1 p/ evitar -{riskState.potentialPenaltyXp} XP
-              </p>
               {riskState.willDemoteIfFailed && (
-                <p
+                <span
                   data-testid={`attribute-demotion-warning-${attribute.slug}`}
-                  className="font-mono text-[11px] font-semibold tabular-nums text-sf-forca"
+                  className="font-semibold text-sf-forca"
                 >
-                  ⚠ Risco de cair p/ NV {String(riskState.levelIfFailed).padStart(2, '0')} (piso 0 XP)
-                </p>
+                  ⚠ cai p/ NV {String(riskState.levelIfFailed).padStart(2, '0')}
+                </span>
               )}
             </div>
           )}
 
           {riskState.status === 'neutral' && (
-            <p className="inline-flex items-center gap-1 text-[11px] text-sf-text-muted">
+            <p className="inline-flex items-center gap-1 text-sf-text-muted">
               <Minus className="h-3 w-3 shrink-0" aria-hidden="true" />
               <span>Sem metas hoje</span>
             </p>
@@ -149,30 +146,20 @@ export function AttributeCard({
         </div>
       )}
 
-      {/* Independent recentStat footer (Força -> Academia, Energia -> Corrida) */}
+      {/* Lightweight independent recentStat footer */}
       {recentStat && (
-        <div className="mt-3 flex items-center justify-between gap-2 border-t border-sf-border pt-2.5 text-[11px]">
-          <div className="flex min-w-0 items-center gap-1.5">
-            <span className="rounded bg-sf-elevated px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.06em] text-sf-inteligencia">
-              Livre
-            </span>
-            <span className="truncate font-mono tabular-nums text-sf-text-secondary">
-              {recentStatLabel ? `${recentStatLabel}: ` : ''}
-              {recentStat}
-            </span>
-          </div>
-          {onOpenRecentStat && (
-            <button
-              type="button"
-              onClick={onOpenRecentStat}
-              className="inline-flex min-h-[32px] shrink-0 items-center gap-0.5 rounded px-1.5 font-semibold text-sf-inteligencia hover:bg-sf-inteligencia/10"
-              aria-label={`Ver ${recentStatLabel ?? 'diário livre'}`}
-            >
-              <span>Ver</span>
-              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          )}
-        </div>
+        <button
+          type="button"
+          onClick={onOpenRecentStat}
+          className="mt-2 flex min-h-[38px] w-full items-center justify-between gap-2 border-t border-sf-border/70 pt-2 text-left text-[11px] text-sf-text-secondary transition-colors hover:text-sf-text"
+          aria-label={`Ver ${recentStatLabel ?? 'diário livre'}`}
+        >
+          <span className="truncate font-mono tabular-nums">
+            {recentStatLabel ? `${recentStatLabel} · ` : ''}
+            {recentStat}
+          </span>
+          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-sf-text-muted" aria-hidden="true" />
+        </button>
       )}
     </article>
   );

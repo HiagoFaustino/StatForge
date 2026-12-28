@@ -65,7 +65,7 @@ export function HistoryPage() {
 
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Resumo por atributo">
         {attributes.map((attr) => {
-          const theme = getAttributeTheme(attr.slug);
+          const theme = getAttributeTheme(attr);
           const progress = calculateLevelProgress(attr.totalXp);
           return (
             <div
@@ -103,7 +103,7 @@ export function HistoryPage() {
           Todos
         </button>
         {attributes.map((attr) => {
-          const theme = getAttributeTheme(attr.slug);
+          const theme = getAttributeTheme(attr);
           const active = attrFilter === attr.id;
           return (
             <button
@@ -139,7 +139,7 @@ export function HistoryPage() {
               <div className="divide-y divide-sf-border rounded-[14px] border border-sf-border bg-sf-surface">
                 {items.map((ev) => {
                   const attr = attrMap.get(ev.attributeId);
-                  const theme = getAttributeTheme(attr?.slug ?? 'inteligencia');
+                  const theme = getAttributeTheme(attr ?? 'inteligencia');
                   const positive = ev.deltaXp >= 0;
                   return (
                     <div key={ev.id} className="flex items-center justify-between gap-3 p-3.5">
