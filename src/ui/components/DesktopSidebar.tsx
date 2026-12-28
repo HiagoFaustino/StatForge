@@ -186,22 +186,20 @@ export function DesktopSidebar({
 
       {/* Footer account */}
       <div className="border-t border-sf-border p-4">
-        <div className="mb-2.5 flex items-center justify-between">
-          <span
-            className={`inline-flex items-center rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${
-              mode === 'local'
-                ? 'border-sf-disciplina-gold/45 bg-sf-disciplina-gold/12 text-sf-disciplina-gold'
-                : 'border-sf-inteligencia/45 bg-sf-inteligencia/12 text-sf-inteligencia'
-            }`}
-          >
-            {mode === 'local' ? 'Modo Local' : 'Supabase Sync'}
-          </span>
-          {profile.isDemo && (
-            <span className="font-mono text-[10px] font-semibold text-sf-disciplina-violet-text">
-              DEMO
-            </span>
-          )}
-        </div>
+        {(mode === 'local' || profile.isDemo) && (
+          <div className="mb-2.5 flex items-center justify-between">
+            {mode === 'local' && (
+              <span className="inline-flex items-center rounded-full border border-sf-disciplina-gold/45 bg-sf-disciplina-gold/12 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-sf-disciplina-gold">
+                Modo Local
+              </span>
+            )}
+            {profile.isDemo && (
+              <span className="font-mono text-[10px] font-semibold text-sf-disciplina-violet-text">
+                DEMO
+              </span>
+            )}
+          </div>
+        )}
         <p className="truncate text-sm font-semibold text-sf-text">{profile.displayName}</p>
         <p className="truncate text-xs text-sf-text-secondary">{profile.email}</p>
         <button

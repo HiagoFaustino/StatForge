@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Flame, Loader2, Shield, Volume2, VolumeX } from 'lucide-react';
+import { Loader2, Volume2, VolumeX } from 'lucide-react';
 import { calculateTacticalRank, type DateKey, type DayOfWeek, type Goal } from './core';
 import { BottomNav } from './ui/components/BottomNav';
 import { BrandLogo } from './ui/components/BrandLogo';
@@ -7,7 +7,6 @@ import { DesktopSidebar } from './ui/components/DesktopSidebar';
 import { FeedbackOverlay } from './ui/components/FeedbackOverlay';
 import { FeedbackToasts } from './ui/components/FeedbackToasts';
 import { GoalFormModal } from './ui/components/GoalFormModal';
-import { ModeBadge } from './ui/components/StateBlocks';
 import { StatForgeProvider, useStatForge } from './ui/context/StatForgeContext';
 import { AuthPage } from './ui/pages/AuthPage';
 import { DisciplinePage } from './ui/pages/DisciplinePage';
@@ -130,44 +129,33 @@ function StatForgeShell() {
           </div>
         )}
 
-        {/* Compact Mobile Header */}
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-sf-border bg-sf-base/95 px-4 backdrop-blur-md lg:hidden">
-          <div className="flex items-center gap-2">
+        {/* Compact Mobile Header (limpo: logo + nome do usuário + toggle de som) */}
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-sf-border bg-sf-base/95 px-4 backdrop-blur-md lg:hidden">
+          <div className="flex min-w-0 items-center gap-2.5">
             <BrandLogo size="sm" />
-            <span className="font-sans text-sm font-bold tracking-tight text-sf-text">
-              StatForge
+            <span
+              data-testid="mobile-user-name"
+              className="truncate font-sans text-sm font-bold tracking-tight text-sf-text"
+              title={session.profile.displayName}
+            >
+              {session.profile.displayName || 'StatForge'}
             </span>
           </div>
 
-          <div className="flex items-center gap-1">
-            <ModeBadge mode={mode} compact />
-            {disciplineState && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-sf-disciplina-gold/40 bg-sf-disciplina-gold/12 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-sf-disciplina-gold">
-                <Flame className="h-3 w-3" aria-hidden="true" />
-                {disciplineState.currentStreak}d
-              </span>
+          <button
+            type="button"
+            data-testid="mobile-sound-toggle"
+            aria-pressed={soundEnabled}
+            aria-label={soundEnabled ? 'Silenciar efeitos sonoros' : 'Ativar efeitos sonoros'}
+            onClick={toggleSound}
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] text-sf-text-secondary transition-colors hover:bg-sf-elevated hover:text-sf-text"
+          >
+            {soundEnabled ? (
+              <Volume2 className="h-4 w-4 text-sf-inteligencia" aria-hidden="true" />
+            ) : (
+              <VolumeX className="h-4 w-4 text-sf-text-muted" aria-hidden="true" />
             )}
-            {disciplineState && disciplineState.streakShields > 0 && (
-              <span className="inline-flex items-center gap-0.5 rounded-full border border-[#38BDF8]/45 bg-[#38BDF8]/12 px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-[#38BDF8]">
-                <Shield className="h-3 w-3" aria-hidden="true" />
-                {disciplineState.streakShields}
-              </span>
-            )}
-            <button
-              type="button"
-              data-testid="mobile-sound-toggle"
-              aria-pressed={soundEnabled}
-              aria-label={soundEnabled ? 'Silenciar efeitos sonoros' : 'Ativar efeitos sonoros'}
-              onClick={toggleSound}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] text-sf-text-secondary transition-colors hover:bg-sf-elevated hover:text-sf-text"
-            >
-              {soundEnabled ? (
-                <Volume2 className="h-4 w-4 text-sf-inteligencia" aria-hidden="true" />
-              ) : (
-                <VolumeX className="h-4 w-4 text-sf-text-muted" aria-hidden="true" />
-              )}
-            </button>
-          </div>
+          </button>
         </header>
 
         {/* Main Content */}

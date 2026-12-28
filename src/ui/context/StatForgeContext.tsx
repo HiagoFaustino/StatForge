@@ -126,6 +126,7 @@ interface StatForgeContextValue {
   soundEnabled: boolean;
   motionMode: MotionMode;
   toggleSound: () => void;
+  testSound: () => void;
   setMotionMode: (mode: MotionMode) => void;
   disciplineFeedback: DisciplineFeedbackBanner | null;
   dismissDisciplineFeedback: () => void;
@@ -258,8 +259,16 @@ export function StatForgeProvider({ children }: { children: React.ReactNode }) {
     setFeedbackPrefs((prev) => {
       const next = { ...prev, soundEnabled: !prev.soundEnabled };
       writeDeviceFeedbackPrefs(next);
+      if (next.soundEnabled) {
+        systemAudioSynth.playUiSound('confirm', true);
+      }
       return next;
     });
+  }, []);
+
+  const testSound = useCallback(() => {
+    systemAudioSynth.unlock();
+    systemAudioSynth.playUiSound('test', true);
   }, []);
 
   const setMotionMode = useCallback((motionMode: MotionMode) => {
@@ -271,12 +280,14 @@ export function StatForgeProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const unlockOnce = () => {
+    const unlock = () => {
       systemAudioSynth.unlock();
     };
-    window.addEventListener('pointerdown', unlockOnce, { once: true, passive: true });
+    window.addEventListener('pointerdown', unlock, { passive: true });
+    window.addEventListener('keydown', unlock, { passive: true });
     return () => {
-      window.removeEventListener('pointerdown', unlockOnce);
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
       if (overlayTimerRef.current !== null) window.clearTimeout(overlayTimerRef.current);
       if (eventFlushRef.current !== null) window.clearTimeout(eventFlushRef.current);
     };
@@ -286,7 +297,16 @@ export function StatForgeProvider({ children }: { children: React.ReactNode }) {
   const [dataLoading, setDataLoading] = useState(false);
   const [dataError, setDataError] = useState<string | null>(null);
   const [session, setSession] = useState<Session | null>(null);
-  const [activeTab, setActiveTab] = useState<NavTab>(() => resolveInitialTabFromHash());
+  const [activeTab, setActiveTabState] = useState<NavTab>(() => resolveInitialTabFromHash());
+  const activeTabRef = useRef<NavTab>(activeTab);
+  activeTabRef.current = activeTab;
+
+  const setActiveTab = useCallback((tab: NavTab) => {
+    if (tab !== activeTabRef.current) {
+      systemAudioSynth.playUiSound('tab', soundEnabledRef.current);
+    }
+    setActiveTabState(tab);
+  }, []);
   const [clockTick, setClockTick] = useState(0);
 
   const [attributes, setAttributes] = useState<Attribute[]>([]);
@@ -1059,6 +1079,7 @@ export function StatForgeProvider({ children }: { children: React.ReactNode }) {
       soundEnabled: feedbackPrefs.soundEnabled,
       motionMode: feedbackPrefs.motionMode,
       toggleSound,
+      testSound,
       setMotionMode,
       disciplineFeedback,
       dismissDisciplineFeedback: () => setDisciplineFeedback(null),
@@ -1129,7 +1150,9 @@ export function StatForgeProvider({ children }: { children: React.ReactNode }) {
       systemOverlay,
       feedbackPrefs,
       toggleSound,
+      testSound,
       setMotionMode,
+      setActiveTab,
       disciplineFeedback,
       briefingEvaluations,
       signIn,

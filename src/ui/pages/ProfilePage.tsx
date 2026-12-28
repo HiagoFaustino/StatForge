@@ -43,6 +43,7 @@ export function ProfilePage() {
     soundEnabled,
     motionMode,
     toggleSound,
+    testSound,
     setMotionMode,
     syncStatus,
     canUseBackup,
@@ -394,19 +395,29 @@ export function ProfilePage() {
             </div>
           </div>
 
-          <button
-            type="button"
-            data-testid="profile-sound-toggle"
-            aria-pressed={soundEnabled}
-            onClick={toggleSound}
-            className={`min-h-[44px] rounded-[10px] border px-3.5 text-xs font-bold transition-colors ${
-              soundEnabled
-                ? 'border-sf-inteligencia bg-sf-inteligencia text-sf-void'
-                : 'border-sf-border-strong bg-sf-void text-sf-text-secondary'
-            }`}
-          >
-            {soundEnabled ? 'Som: Ligado' : 'Som: Mudo'}
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              data-testid="profile-sound-test"
+              onClick={testSound}
+              className="min-h-[44px] rounded-[10px] border border-sf-border-strong bg-sf-void px-3 text-xs font-semibold text-sf-inteligencia transition-colors hover:border-sf-inteligencia/60"
+            >
+              Testar som
+            </button>
+            <button
+              type="button"
+              data-testid="profile-sound-toggle"
+              aria-pressed={soundEnabled}
+              onClick={toggleSound}
+              className={`min-h-[44px] rounded-[10px] border px-3.5 text-xs font-bold transition-colors ${
+                soundEnabled
+                  ? 'border-sf-inteligencia bg-sf-inteligencia text-sf-void'
+                  : 'border-sf-border-strong bg-sf-void text-sf-text-secondary'
+              }`}
+            >
+              {soundEnabled ? 'Som: Ligado' : 'Som: Mudo'}
+            </button>
+          </div>
         </div>
 
         <div className="mt-3 grid grid-cols-2 gap-1.5 rounded-[12px] bg-sf-void p-1">

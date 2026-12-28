@@ -8,7 +8,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icons/icon-192.png', 'icons/icon-512.png', 'icons/icon.svg'],
+      includeAssets: ['icons/statforge-logo.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon.svg'],
       manifest: {
         name: 'StatForge — Evolução de Atributos & Disciplina',
         short_name: 'StatForge',
@@ -63,6 +63,9 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg}'],
+        skipWaiting: true,
+        clientsClaim: true,
+        cleanupOutdatedCaches: true,
       },
     }),
   ],

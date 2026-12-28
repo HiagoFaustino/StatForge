@@ -148,8 +148,17 @@ na conversa, registrar aqui antes de implementar.
        - Remover o banner "Conectado ao Supabase (sync na nuvem e RLS ativos)."
          quando estiver em modo Supabase/producao.
 
+[F4-5] Correcao de Audio + Header Mobile/Desktop Limpo + Auto-update PWA — [IMPLEMENTANDO]
+       - Audio: sons tateis imediatos ao trocar de aba ('tab'), ao ligar som
+         ('confirm') e botao "Testar som" no Perfil; resume() assincrono com
+         ganho audivel (sem falhar silenciosamente em ctx.state === 'suspended').
+       - Header mobile: exibir Logo + nome do usuario (mobile-user-name) sem
+         pills CLOUD/LOCAL/0d/escudo; na sidebar desktop, ocultar "Supabase Sync"
+         quando conectado na nuvem.
+       - PWA Vercel: skipWaiting, clientsClaim e cleanupOutdatedCaches ativos.
+
 --------------------------------------------------------------------------------
-5. PROXIMOS A FAZER / BACKLOG (FASE 5+)
+5. PROXIMOS A FAZER / BACKLOG (FASE 5+ — ainda nao implementado)
 --------------------------------------------------------------------------------
 [F3-1] Sons e Animacoes "Sistema Vivo" (inspirado na sensacao de HUD tipo
        Solo Leveling, sem copiar marca/assets) — [IMPLEMENTADO E APROVADO]
