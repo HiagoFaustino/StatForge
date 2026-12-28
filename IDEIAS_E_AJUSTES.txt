@@ -1,0 +1,150 @@
+================================================================================
+STATFORGE — IDEIAS, AJUSTES E REGISTRO DE DECISOES
+================================================================================
+Atualizado em: 2026-12-28
+Regra do projeto: sempre que o usuario pedir adicoes, ajustes ou novas regras
+na conversa, registrar aqui antes de implementar.
+
+--------------------------------------------------------------------------------
+1. DECISOES APROVADAS PARA O MARCO 2 + EVOLUCOES CORE
+   Status: [IMPLEMENTADO E APROVADO]
+--------------------------------------------------------------------------------
+
+[M2-A] Queda Hardcore de 30% por atributo principal (Forca, Inteligencia, Energia)
+       - 0 metas agendadas do atributo no dia: neutro (0 XP).
+       - >= 1 meta concluida de N agendadas: Protegido (0 XP de queda; quem
+         exige N/N continua sendo a Disciplina).
+       - 0 de N metas concluidas: perda de 30% da barra do nivel atual em
+         multiplos de 5: max(30, round((xpRequired(L) * 0.30) / 5) * 5)
+         (Nv.1: -30 XP | Nv.2: -45 XP | Nv.3: -60 XP | Nv.4: -75 XP | Nv.5: -90 XP).
+       - PISO HARDCORE (0 XP — CONFIRMADO PELO USUARIO): pode SIM rebaixar o
+         atributo de nivel quando o XP estiver perto da borda (sem nunca
+         derrubar um nivel inteiro em um unico dia).
+       - Teto de ausencia longa: syncPendingDays aplica no maximo 3 quedas
+         consecutivas por atributo em periodos longos offline (viagem/doenca).
+
+[M2-B] Fechamento Real vs. Simulador de Tempo (SANDBOX DEMO) + Fix Bug Latente
+       - Contas reais: ZERO botao de avancar dia; effectiveDate travada na data
+         logica real (respeitando dayCutoffHour); fechamento automatico na
+         virada do dia (abertura, visibilitychange e checagem a cada 60s);
+         contagem regressiva discreta na Aba Disciplina ("Dia fecha em XhYm",
+         destaque ambar nas ultimas 2h se houver meta pendente).
+       - Modo Demo / flag de teste (VITE_ENABLE_TIME_SIMULATOR=true): isolar
+         "+1 dia (Fechar e Avaliar)", "Restaurar data real" e "Resetar Demo"
+         no card SANDBOX DEMO + faixa fixa no topo quando data for simulada.
+       - Correcao do bug latente encontrado pelo QA: contas reais nunca gravam
+         datas futuras; na Demo, "Restaurar data real" expurga avaliacoes e
+         eventos futuros (> realToday) e "Resetar Demo" recria o seed limpo.
+
+[M2-C] Todas as 8 ideias extras aprovadas pelo usuario:
+       1. Escudo de Disciplina (Streak Freeze): +1 escudo a cada 14 dias
+          seguidos de streak (max. 2). Ao falhar um dia agendado tendo escudo,
+          consome 1 escudo protegendo o streak, o XP da Disciplina e evitando a
+          queda de -30% dos atributos naquele dia (em catch-up multi-dia
+          offline, consome no maximo 1 escudo automaticamente, sempre reportado
+          no Briefing de Ontem).
+       2. Rank Tatico Global + Bonus de Equilibrio Semanal: patente pela soma
+          dos niveis dos 4 atributos (Recruta -> Operador -> Veterano -> Elite
+          -> Forjado) + bonus semanal (+50 XP na Disciplina se os 3 atributos
+          principais tiveram atividade na semana).
+       3. Card "Proxima Acao" no HUD + micro-estados no AttributeCard
+          (Protegido / Em risco 0/3 faca 1 para evitar -X XP / Sem metas hoje)
+          + "Briefing de Ontem" unico e dispensavel.
+       4. Heatmap de 35 dias (5x7) na Aba Disciplina com filtro por atributo
+          (Todos | Forca | Intel. | Energia) e toque mostrando detalhe do dia.
+       5. Toast com "Desfazer" (5s, >=44px, pausa no hover/foco, bloqueio se
+          virar o dia) + Toggle "Comecar hoje / Comecar amanha" no modal de
+          criar meta quando o dia atual estiver marcado.
+       6. "Madrugada Amiga": dayCutoffHour configuravel (00h..04h) no Perfil,
+          aplicado na borda getLogicalTodayDateKey(now, cutoffHour).
+       7. Atalhos PWA (shortcuts no manifest) + Exportar/Importar Backup JSON
+          no Modo Local + Fila offline leve (SyncQueue) no Supabase + rodape
+          recentStat nos cards de Forca e Energia.
+       8. Teto de ausencia longa (max. 3 quedas seguidas offline — junto com A).
+
+[M2-D] Marco 2 — Aba Academia/Treino & Aba Corrida (DESVINCULADAS / MANUAIS)
+       - DECISAO EXPLICITA DO USUARIO: "Nao quero que seja vinculado. Essas
+         outras paginas vao servir somente como um parametro para a pessoa ficar
+         se organizando."
+       - Zero vinculo automatico com metas diarias, XP de metas ou streak da
+         Disciplina! O check-in de metas continua 100% manual.
+       - Aba Academia / Treino:
+         * Cadastro de sessoes e exercicios suportando Carga (kg x series x
+           reps) OU Peso Corporal (reps x series, ex.: flexoes).
+         * Historico + Tabela de Evolucao por exercicio (maxima carga/reps,
+           variacao +/-, PR/recorde pessoal, volume) e resumo recentStat no
+           card de Forca (apenas informativo/organizacional, sem alterar XP de
+           metas nem Disciplina).
+       - Aba Corrida:
+         * Configuracao de Meta Minima de Corrida (km) como parametro pessoal.
+         * Registro de corridas (data, distancia km, duracao min, pace min/km
+           calculado, indicador de meta minima batida).
+         * Historico + Tabela de Evolucao (total semanal/mensal, melhor
+           distancia, melhor pace, variacao vs anterior) e resumo recentStat
+           no card de Energia (apenas informativo/organizacional, sem alterar
+           XP de metas nem Disciplina).
+
+--------------------------------------------------------------------------------
+2. REGRAS JA CONFIRMADAS NO MARCO 1
+--------------------------------------------------------------------------------
+- Streak de Disciplina: exige TODAS as metas agendadas do dia cumpridas.
+  Falhar qualquer meta agendada zera streak e aplica -40 XP na Disciplina
+  (salvo uso de Escudo de Disciplina).
+- Descanso neutro (zero metas agendadas): mantem streak atual (ex.: 5 -> 5).
+- Conta Demo: serve para testar o app localmente sem configurar Supabase.
+- Marco 1 (Core) concluido e aprovado pelo QA (17/17 Vitest, 3/3 Playwright).
+
+--------------------------------------------------------------------------------
+3. POLIMENTO POS-MARCO 2 — [IMPLEMENTADO E APROVADO]
+--------------------------------------------------------------------------------
+[P1] Teto de XP base das metas: 5..100 (antes 5..500)
+     - Constantes unicas GOAL_XP_MIN = 5 e GOAL_XP_MAX = 100 em src/core/.
+     - Clamp suave (<= 100) em metas legadas na migracao local/backup e
+       UPDATE + CHECK (xp_reward BETWEEN 5 AND 100) no supabase/schema.sql,
+       sem alterar historico passado (xp_events / goal_completions).
+
+[P2] 4 Cards de Dificuldade no modal de criar/editar meta
+     - Leve (10 XP) | Media (25 XP) | Dificil (50 XP) | Epica (100 XP)
+     - Toggle discreto "Valor personalizado (5-100)" para ajustes finos.
+     - Preview contextual: XP com bonus de Disciplina + "% da barra atual".
+
+[P3] Copy claro no AttributeCard (substituir "Protegido") — [IMPLEMENTADO E APROVADO]
+     - Todas feitas no atributo (X === N): "Tudo feito (X/X)".
+     - Parcial (1 <= X < N): "Queda evitada (X/N)" (nao confunde com Escudo
+       de Disciplina e deixa claro que faltam metas p/ streak).
+
+[P4] Editar sessoes de treino + PR manual por exercicio (Academia) — [IMPLEMENTADO E APROVADO]
+     - Botao Editar (lapis >=44px) em cada sessao recente na aba Academia,
+       abrindo o WorkoutSessionModal preenchido (alterar titulo, data, notas,
+       modo kg/reps, series, reps, carga e adicionar/remover exercicios).
+     - PR (Recorde Pessoal) definivel/editavel diretamente em cada exercicio
+       (tanto modo Carga kg — kg e reps — quanto Corporal — reps, ex.: flexao)
+       na Tabela de Evolucao (desktop) e nos cards (mobile), mantendo a
+       regra de 100% independente de metas diarias/XP/Disciplina.
+
+--------------------------------------------------------------------------------
+4. PROXIMOS A FAZER / BACKLOG (FASE 3+)
+--------------------------------------------------------------------------------
+[F3-1] Sons e Animacoes "Sistema Vivo" (inspirado na sensacao de HUD tipo
+       Solo Leveling, sem copiar marca/assets) — [NO BACKLOG — EM DEBATE NO SWARM]
+       - Objetivo: tirar a sensacao "sem sal" adicionando feedback sonoro
+         sintetizado (Web Audio API, sem depender de MP3 externos) e animacoes
+         fluidas de abertura de paineis, check-in, ganho/queda de XP, Level-Up,
+         Rank Up, PR batido e alerta de risco/Escudo.
+       - Respeitar prefers-reduced-motion e incluir controle de Som ON/OFF
+         (e volume/estilo) no Perfil.
+
+[F3-2] Card de Status do Perfil + Grafico de Diamante (Radar 4 eixos) — [NO BACKLOG]
+       - Exibir no Perfil um resumo visual dos 4 atributos atuais
+         (Forca, Inteligencia, Energia e Disciplina — confirmar se mantem
+         Inteligencia ou renomeia para Foco) em formato de grafico de diamante
+         (SVG puro leve, responsivo mobile/PC, zero dependencia pesada) +
+         numeros de Nivel, XP e Rank Tatico.
+
+[F3-3] Publicacao Web (Deploy HTTPS) — [AGUARDANDO PROVEDOR]
+       - O app ja e Web App PWA; falta apenas publicar online (ex.: Vercel,
+         Netlify, Cloudflare Pages ou Firebase Hosting) e decidir se conecta
+         Supabase agora ou mantem modo local.
+
+- Atributos customizaveis pelo usuario (criar/editar/remover novos atributos).
+- Modo Ferias / Pausa explicita.
